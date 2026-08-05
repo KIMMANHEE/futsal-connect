@@ -1,0 +1,31 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+
+# Firebase (2단계 이후 추가되는 민감 설정 파일)
+google-services.json
+GoogleService-Info.plist
+lib/firebase_options.dart
+.firebase/
+
+# Android/iOS 로컬 설정
+android/local.properties
+android/.gradle/
+ios/Pods/
+ios/.symlinks/
