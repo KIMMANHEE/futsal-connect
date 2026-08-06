@@ -1,0 +1,102 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/club.dart';
+import 'user_repository.dart' show firestoreProvider;
+
+/// 동호회 관련 오류(사용자에게 보여줄 메시지 포함).
+class ClubException implements Exception {
+  ClubException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+final clubRepositoryProvider = Provider<ClubRepository>((ref) {
+  return ClubRepository(ref.watch(firestoreProvider));
+});
+
+class ClubRepository {
+  ClubRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _clubs =>
+      _db.collection('clubs');
+
+  static const _codeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  String _generateInviteCode([int length = 6]) {
+    final rand = Random.secure();
+    return List.generate(
+      length,
+      (_) => _codeChars[rand.nextInt(_codeChars.length)],
+    ).join();
+  }
+
+  /// 동호회 생성. 생성자를 owner이자 첫 멤버로 등록하고 초대 코드를 만든다.
+  /// 생성된 [Club]의 문서 id와 초대 코드를 담아 반환한다.
+  Future<Club> createClub({required String name, required String ownerUid}) async {
+    final code = _generateInviteCode();
+    final doc = _clubs.doc();
+    await doc.set({
+      'name': name.trim(),
+      'ownerUid': ownerUid,
+      'inviteCode': code,
+      'memberUids': [ownerUid],
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return Club(
+      id: doc.id,
+      name: name.trim(),
+      ownerUid: ownerUid,
+      inviteCode: code,
+      memberUids: [ownerUid],
+    );
+  }
+
+  /// 초대 코드로 동호회 가입. 코드가 없으면 [ClubException].
+  Future<Club> joinByInviteCode({
+    required String code,
+    required String uid,
+  }) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) {
+      throw ClubException('초대 코드를 입력해주세요.');
+    }
+    final query = await _clubs
+        .where('inviteCode', isEqualTo: normalized)
+        .limit(1)
+        .get();
+    if (query.docs.isEmpty) {
+      throw ClubException('해당 초대 코드의 동호회를 찾을 수 없습니다.');
+    }
+    final doc = query.docs.first;
+    final club = Club.fromDoc(doc.id, doc.data());
+    if (!club.memberUids.contains(uid)) {
+      await doc.reference.update({
+        'memberUids': FieldValue.arrayUnion([uid]),
+      });
+    }
+    return club;
+  }
+
+  /// 내가 속한 동호회 목록을 실시간 구독한다.
+  Stream<List<Club>> watchMyClubs(String uid) {
+    return _clubs
+        .where('memberUids', arrayContains: uid)
+        .snapshots()
+        .map((snap) =>
+            snap.docs.map((d) => Club.fromDoc(d.id, d.data())).toList());
+  }
+
+  /// 특정 동호회 실시간 구독.
+  Stream<Club?> watchClub(String clubId) {
+    return _clubs.doc(clubId).snapshots().map((doc) {
+      final data = doc.data();
+      return data == null ? null : Club.fromDoc(doc.id, data);
+    });
+  }
+}

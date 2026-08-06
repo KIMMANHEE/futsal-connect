@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/mock/mock_data.dart';
+import '../club/club_providers.dart';
 
 /// 메인 대시보드 (프로토타입 `main-screen`) — 탭1 Home.
 class DashboardScreen extends ConsumerWidget {
@@ -17,11 +18,16 @@ class DashboardScreen extends ConsumerWidget {
     final palette = Theme.of(context).palette;
     final match = ref.watch(recentMatchProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final club = ref.watch(currentClubProvider);
 
     return Scaffold(
       appBar: GradientAppBar(
         title: 'Home',
         actions: [
+          HeaderIconButton(
+            icon: '🏟️',
+            onPressed: () => context.push('/clubs'),
+          ),
           HeaderIconButton(
             icon: themeMode == ThemeMode.dark ? '☀️' : '🌙',
             onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
@@ -32,6 +38,55 @@ class DashboardScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // 현재 동호회 상태
+          if (club == null)
+            AppCard(
+              onTap: () => context.push('/clubs'),
+              child: Row(
+                children: [
+                  const Text('🏟️', style: TextStyle(fontSize: 28)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('동호회에 참여하세요',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        Text('만들거나 초대 코드로 가입하기',
+                            style: TextStyle(
+                                fontSize: 13, color: palette.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            )
+          else
+            AppCard(
+              onTap: () => context.push('/clubs'),
+              child: Row(
+                children: [
+                  const Text('🏟️', style: TextStyle(fontSize: 28)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(club.name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 16)),
+                        Text('멤버 ${club.memberCount}명',
+                            style: TextStyle(
+                                fontSize: 13, color: palette.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
           // 다음 경기 배너
           GestureDetector(
             onTap: () => context.go('/vote'),
