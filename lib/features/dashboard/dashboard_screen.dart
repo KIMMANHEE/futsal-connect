@@ -6,9 +6,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
-import '../../data/mock/mock_data.dart';
+import '../../models/match_record.dart';
 import '../../models/match_vote.dart';
 import '../club/club_providers.dart';
+import '../scoring/scoring_providers.dart';
 import '../vote/vote_providers.dart';
 
 /// 메인 대시보드 (프로토타입 `main-screen`) — 탭1 Home.
@@ -18,10 +19,11 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).palette;
-    final match = ref.watch(recentMatchProvider);
     final themeMode = ref.watch(themeModeProvider);
     final club = ref.watch(currentClubProvider);
     final latestVote = ref.watch(latestVoteProvider);
+    final matches = ref.watch(clubMatchesProvider).valueOrNull ?? const [];
+    final latestMatch = matches.isEmpty ? null : matches.first;
 
     return Scaffold(
       appBar: GradientAppBar(
@@ -179,12 +181,58 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
           const SectionTitle('최근 경기'),
-          TeamCard(
-            title: match.title,
-            scoreText: match.scoreLine,
-            members: match.ranking,
-            color: TeamColorToken.blue,
+          if (latestMatch == null)
+            AppCard(
+              onTap: () => context.go('/scoring'),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('아직 경기 기록이 없어요',
+                        style: TextStyle(
+                            fontSize: 14, color: palette.textSecondary)),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            )
+          else
+            _RecentMatchCard(match: latestMatch),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentMatchCard extends StatelessWidget {
+  const _RecentMatchCard({required this.match});
+
+  final MatchRecord match;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    final w = match.winner;
+    const names = {
+      TeamColorToken.blue: 'Blue',
+      TeamColorToken.yellow: 'Yellow',
+      TeamColorToken.red: 'Red',
+    };
+    return LeftAccentContainer(
+      accent: w == null ? palette.border : AppColors.ofTeam(w),
+      background: palette.bgSecondary,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+                'Blue ${match.blue} · Yellow ${match.yellow} · Red ${match.red}',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
+          Text(w == null ? '무승부' : '${names[w]} 승',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: w == null ? palette.textSecondary : AppColors.ofTeam(w))),
         ],
       ),
     );

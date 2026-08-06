@@ -39,6 +39,12 @@ service cloud.firestore {
       allow read, create: if request.auth != null;
     }
 
+    // 경기 기록: 로그인 사용자가 읽고 저장할 수 있다.
+    // (이후 "동호회 멤버만"으로 강화 예정)
+    match /clubs/{clubId}/matches/{matchId} {
+      allow read, create: if request.auth != null;
+    }
+
     // 그 외 모든 문서는 기본 차단.
   }
 }
