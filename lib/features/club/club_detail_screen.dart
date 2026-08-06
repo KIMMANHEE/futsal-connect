@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/widgets.dart';
+import '../../data/club_repository.dart';
+import '../../models/club.dart';
+import '../../models/user_profile.dart';
+import '../auth/auth_providers.dart';
+import '../team/team_providers.dart';
+import 'club_providers.dart';
+
+/// 동호회 상세/회원 관리 화면: 현재 동호회의 멤버 명단, 초대코드, 나가기.
+class ClubDetailScreen extends ConsumerWidget {
+  const ClubDetailScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = Theme.of(context).palette;
+    final club = ref.watch(currentClubProvider);
+
+    if (club == null) {
+      return Scaffold(
+        appBar: const GradientAppBar(title: '동호회'),
+        body: Center(
+          child: Text('선택된 동호회가 없습니다.',
+              style: TextStyle(color: palette.textSecondary)),
+        ),
+      );
+    }
+
+    final membersAsync = ref.watch(clubMembersProvider);
+    final myUid = ref.watch(authStateProvider).valueOrNull?.uid;
+
+    return Scaffold(
+      appBar: GradientAppBar(title: club.name),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _InviteCard(club: club),
+          SectionTitle('멤버 ${club.memberCount}명'),
+          membersAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (e, _) => Text('멤버를 불러오지 못했습니다.\n$e',
+                style: TextStyle(color: palette.textSecondary)),
+            data: (members) => Column(
+              children: [
+                for (final m in members)
+                  _MemberTile(
+                    member: m,
+                    isOwner: m.uid == club.ownerUid,
+                    isMe: m.uid == myUid,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SecondaryButton(
+            label: '동호회 나가기',
+            onPressed: () => _confirmLeave(context, ref, club, myUid),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmLeave(
+      BuildContext context, WidgetRef ref, Club club, String? myUid) async {
+    if (myUid == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('동호회 나가기'),
+        content: Text('"${club.name}" 동호회에서 나가시겠어요?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('취소')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('나가기')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref
+          .read(clubRepositoryProvider)
+          .leaveClub(clubId: club.id, uid: myUid);
+      ref.read(selectedClubIdProvider.notifier).state = null;
+      if (context.mounted) context.pop();
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('나가기 실패: $e')));
+      }
+    }
+  }
+}
+
+class _InviteCard extends StatelessWidget {
+  const _InviteCard({required this.club});
+
+  final Club club;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('초대코드',
+                    style:
+                        TextStyle(fontSize: 12, color: palette.textSecondary)),
+                const SizedBox(height: 4),
+                SelectableText(
+                  club.inviteCode,
+                  style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: club.inviteCode));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('초대코드를 복사했어요.')),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 18),
+            label: const Text('복사'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberTile extends StatelessWidget {
+  const _MemberTile({
+    required this.member,
+    required this.isOwner,
+    required this.isMe,
+  });
+
+  final UserProfile member;
+  final bool isOwner;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    final initials = member.name.isEmpty
+        ? '?'
+        : (member.name.length >= 2
+            ? member.name.substring(0, 2)
+            : member.name);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.bgSecondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          AppAvatar(label: initials),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(member.name.isEmpty ? '이름 없음' : member.name,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600, fontSize: 14)),
+                    ),
+                    if (isMe) ...[
+                      const SizedBox(width: 6),
+                      _Badge(label: '나', color: AppColors.accent),
+                    ],
+                    if (isOwner) ...[
+                      const SizedBox(width: 6),
+                      _Badge(label: '회장', color: AppColors.warning),
+                    ],
+                  ],
+                ),
+                Text(member.metaLine,
+                    style: TextStyle(
+                        fontSize: 12, color: palette.textSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(label,
+          style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w700)),
+    );
+  }
+}

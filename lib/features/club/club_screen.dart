@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -46,6 +47,13 @@ class ClubScreen extends ConsumerWidget {
                         .read(selectedClubIdProvider.notifier)
                         .state = c.id,
                   )),
+              if (current != null) ...[
+                const SizedBox(height: 4),
+                SecondaryButton(
+                  label: '${current.name} 상세 · 멤버 보기',
+                  onPressed: () => context.push('/club-detail'),
+                ),
+              ],
             ],
             const SizedBox(height: 20),
             PrimaryButton(
