@@ -7,7 +7,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/mock/mock_data.dart';
+import '../../models/match_vote.dart';
 import '../club/club_providers.dart';
+import '../vote/vote_providers.dart';
 
 /// 메인 대시보드 (프로토타입 `main-screen`) — 탭1 Home.
 class DashboardScreen extends ConsumerWidget {
@@ -19,6 +21,7 @@ class DashboardScreen extends ConsumerWidget {
     final match = ref.watch(recentMatchProvider);
     final themeMode = ref.watch(themeModeProvider);
     final club = ref.watch(currentClubProvider);
+    final latestVote = ref.watch(latestVoteProvider);
 
     return Scaffold(
       appBar: GradientAppBar(
@@ -115,37 +118,49 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
           const SectionTitle('진행 중인 투표'),
-          LeftAccentContainer(
-            accent: AppColors.accent,
-            background: palette.bgSecondary,
-            radius: 8,
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('1/15 경기 개최 투표',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                Text('참여 18명 / 총 25명',
+          if (latestVote == null)
+            AppCard(
+              onTap: () => context.go('/vote'),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      club == null ? '동호회에 참여하면 투표가 열립니다' : '진행 중인 투표가 없어요',
+                      style:
+                          TextStyle(fontSize: 14, color: palette.textSecondary),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            )
+          else
+            LeftAccentContainer(
+              accent: AppColors.accent,
+              background: palette.bgSecondary,
+              radius: 8,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(latestVote.title,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(
+                    '참여 ${latestVote.countOf(VoteChoice.join)} · '
+                    '불참 ${latestVote.countOf(VoteChoice.absent)} · '
+                    '미정 ${latestVote.countOf(VoteChoice.undecided)}',
                     style:
-                        TextStyle(fontSize: 13, color: palette.textSecondary)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _voteChip(context, '참여 👍', AppColors.accent, () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('참여 완료!')),
-                      );
-                    }),
-                    const SizedBox(width: 8),
-                    _voteChip(context, '불참 👎', palette.bgPrimary, null),
-                    const SizedBox(width: 8),
-                    _voteChip(context, '미정 🤷', palette.bgPrimary, null),
-                  ],
-                ),
-              ],
+                        TextStyle(fontSize: 13, color: palette.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  SecondaryButton(
+                    label: '투표하러 가기',
+                    onPressed: () => context.go('/vote'),
+                  ),
+                ],
+              ),
             ),
-          ),
           const SectionTitle('팀 구성'),
           AppCard(
             padding: const EdgeInsets.all(20),
@@ -171,34 +186,6 @@ class DashboardScreen extends ConsumerWidget {
             color: TeamColorToken.blue,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _voteChip(
-      BuildContext context, String label, Color bg, VoidCallback? onTap) {
-    final palette = Theme.of(context).palette;
-    final isPrimary = bg == AppColors.accent;
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(8),
-            border: isPrimary ? null : Border.all(color: palette.border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isPrimary ? Colors.white : palette.textPrimary,
-            ),
-          ),
-        ),
       ),
     );
   }
