@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,5 +35,20 @@ class UserRepository {
       if (data == null) return null;
       return UserProfile.fromMap(uid, data);
     });
+  }
+
+  /// 여러 uid의 프로필을 한 번에 조회한다(문서 id whereIn, 30개씩 분할).
+  /// 프로필 문서가 없는 uid는 결과에서 제외된다.
+  Future<List<UserProfile>> getProfiles(List<String> uids) async {
+    if (uids.isEmpty) return const [];
+    final result = <UserProfile>[];
+    for (var i = 0; i < uids.length; i += 30) {
+      final chunk = uids.sublist(i, math.min(i + 30, uids.length));
+      final snap =
+          await _users.where(FieldPath.documentId, whereIn: chunk).get();
+      result.addAll(
+          snap.docs.map((d) => UserProfile.fromMap(d.id, d.data())));
+    }
+    return result;
   }
 }
