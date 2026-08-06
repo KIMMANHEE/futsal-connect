@@ -1,34 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// 스플래시 화면. 진입 2초 후 로그인 화면으로 자동 전환 (프로토타입 동작).
-class SplashScreen extends StatefulWidget {
+/// 스플래시 화면 (브랜딩).
+///
+/// 로그인 상태 확인이 끝나면 라우터 리다이렉트가 자동으로 로그인 또는 메인
+/// 화면으로 이동시킨다. (별도 타이머 불필요)
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
-
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer(const Duration(seconds: 2), () {
-      if (mounted) context.go('/login');
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +30,12 @@ class _SplashScreenState extends State<SplashScreen> {
             const SizedBox(height: 8),
             Text('풋살 동호회 관리',
                 style: TextStyle(fontSize: 14, color: palette.textSecondary)),
+            const SizedBox(height: 24),
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
           ],
         ),
       ),

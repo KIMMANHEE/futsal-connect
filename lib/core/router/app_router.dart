@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/auth_providers.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_setup_screen.dart';
 import '../../features/auth/splash_screen.dart';
@@ -11,51 +13,84 @@ import '../../features/scoring/scoring_screen.dart';
 import '../../features/team/rps_screen.dart';
 import '../../features/team/team_composition_screen.dart';
 import '../../features/vote/vote_screen.dart';
+import 'go_router_refresh_stream.dart';
 import '../widgets/app_bottom_nav.dart';
 
-/// 앱 라우터.
+/// 앱 라우터 provider.
 ///
-/// 하단 6탭은 [StatefulShellRoute.indexedStack]으로 구성해 탭 전환 시
-/// 각 탭의 상태(스크롤/타이머 등)를 유지한다. 스플래시/로그인/프로필설정/가위바위보는
-/// 탭 밖의 전체화면 라우트다.
-final appRouter = GoRouter(
-  initialLocation: '/splash',
-  routes: [
-    GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
-    GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-    GoRoute(
-        path: '/profile-setup',
-        builder: (_, __) => const ProfileSetupScreen()),
-    GoRoute(path: '/rps', builder: (_, __) => const RpsScreen()),
-    StatefulShellRoute.indexedStack(
-      builder: (_, __, navigationShell) =>
-          MainShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/main', builder: (_, __) => const DashboardScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/vote', builder: (_, __) => const VoteScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-              path: '/teams',
-              builder: (_, __) => const TeamCompositionScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-              path: '/scoring', builder: (_, __) => const ScoringScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
-        ]),
-      ],
-    ),
-  ],
-);
+/// FirebaseAuth 로그인 상태에 따라 접근을 제어한다.
+/// - 미로그인: 로그인/회원가입 화면만 접근 가능 (그 외 경로는 /login으로)
+/// - 로그인: 하단 6탭 등 앱 본화면 접근 (/splash·인증 화면이면 /main으로)
+/// authStateChanges 이벤트마다 [GoRouterRefreshStream]이 redirect를 재평가한다.
+///
+/// 하단 6탭은 [StatefulShellRoute.indexedStack]으로 구성해 탭 상태를 유지하고,
+/// 스플래시/로그인/회원가입/가위바위보는 탭 밖의 전체화면 라우트다.
+final routerProvider = Provider<GoRouter>((ref) {
+  final authRepaint = GoRouterRefreshStream(
+    ref.watch(firebaseAuthProvider).authStateChanges(),
+  );
+  ref.onDispose(authRepaint.dispose);
+
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: authRepaint,
+    redirect: (context, state) {
+      final loc = state.matchedLocation;
+      const authLocations = {'/login', '/profile-setup'};
+
+      // 로그인 여부는 항상 최신인 currentUser로 판단한다.
+      // (authStateChanges 스트림과 리다이렉트 트리거의 갱신 순서 레이스를 피함)
+      final loggedIn = ref.read(firebaseAuthProvider).currentUser != null;
+
+      if (!loggedIn) {
+        // 미로그인: 로그인/회원가입 화면만 허용, 나머지는 로그인으로.
+        return authLocations.contains(loc) ? null : '/login';
+      }
+
+      // 로그인 상태: 스플래시/로그인/회원가입에 있으면 메인으로.
+      if (loc == '/splash' || authLocations.contains(loc)) {
+        return '/main';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(
+          path: '/profile-setup',
+          builder: (_, __) => const ProfileSetupScreen()),
+      GoRoute(path: '/rps', builder: (_, __) => const RpsScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, navigationShell) =>
+            MainShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/main', builder: (_, __) => const DashboardScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/vote', builder: (_, __) => const VoteScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/teams',
+                builder: (_, __) => const TeamCompositionScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/scoring', builder: (_, __) => const ScoringScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/profile', builder: (_, __) => const ProfileScreen()),
+          ]),
+        ],
+      ),
+    ],
+  );
+});
 
 /// 하단 탭 셸: 현재 탭 화면 + [AppBottomNav].
 class MainShell extends StatelessWidget {
