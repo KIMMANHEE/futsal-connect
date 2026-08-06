@@ -9,9 +9,9 @@ import '../auth/auth_providers.dart';
 
 /// 프로필 & 통계 화면 (프로토타입 `profile-screen`) — 탭6 Profile.
 ///
-/// 헤더는 로그인한 Firebase 사용자 정보를 표시하고, 통계/최근 경기는 아직
-/// 목업 데이터를 사용한다(3단계에서 Firestore로 교체 예정). 로그아웃은
-/// Firebase signOut을 호출하며, 이후 화면 전환은 라우터 리다이렉트가 처리한다.
+/// 헤더는 Firestore에 저장된 사용자 프로필(이름·이메일·포지션/주발/키/나이)을
+/// 표시한다. 통계/최근 경기는 아직 목업이며 이후 단계에서 Firestore로 교체한다.
+/// 로그아웃은 Firebase signOut을 호출하고, 화면 전환은 라우터 리다이렉트가 처리한다.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -19,12 +19,16 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).palette;
     final user = ref.watch(authStateProvider).valueOrNull;
+    final profile = ref.watch(currentUserProfileProvider).valueOrNull;
     final stats = ref.watch(playerStatsProvider);
     final loading = ref.watch(authControllerProvider).isLoading;
 
-    final displayName =
-        (user?.displayName?.isNotEmpty ?? false) ? user!.displayName! : '사용자';
-    final email = user?.email ?? '';
+    final displayName = (profile?.name.isNotEmpty ?? false)
+        ? profile!.name
+        : (user?.displayName?.isNotEmpty ?? false)
+            ? user!.displayName!
+            : '사용자';
+    final email = profile?.email ?? user?.email ?? '';
     final initials = (displayName.length >= 2
             ? displayName.substring(0, 2)
             : displayName)
@@ -47,6 +51,13 @@ class ProfileScreen extends ConsumerWidget {
                   Text(email,
                       style: TextStyle(
                           fontSize: 13, color: palette.textSecondary)),
+                if (profile != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(profile.metaLine,
+                        style: TextStyle(
+                            fontSize: 13, color: palette.textSecondary)),
+                  ),
               ],
             ),
           ),

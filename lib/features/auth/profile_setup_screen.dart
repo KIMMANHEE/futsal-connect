@@ -25,6 +25,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
+  final _age = TextEditingController();
+  final _height = TextEditingController();
+  final _weight = TextEditingController();
   Foot _foot = Foot.right;
   Position _position = Position.defender;
 
@@ -33,7 +36,19 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     _email.dispose();
     _password.dispose();
     _name.dispose();
+    _age.dispose();
+    _height.dispose();
+    _weight.dispose();
     super.dispose();
+  }
+
+  /// 선택 입력(숫자)의 검증: 비어 있으면 통과, 있으면 양의 정수여야 한다.
+  String? _optionalNumber(String? v) {
+    final s = (v ?? '').trim();
+    if (s.isEmpty) return null;
+    final n = int.tryParse(s);
+    if (n == null || n <= 0) return '숫자로 입력해주세요.';
+    return null;
   }
 
   Future<void> _submit() async {
@@ -41,7 +56,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     await ref.read(authControllerProvider.notifier).signUp(
           email: _email.text,
           password: _password.text,
-          displayName: _name.text,
+          name: _name.text,
+          foot: _foot,
+          position: _position,
+          age: int.tryParse(_age.text.trim()),
+          heightCm: int.tryParse(_height.text.trim()),
+          weightKg: int.tryParse(_weight.text.trim()),
         );
     final state = ref.read(authControllerProvider);
     if (state.hasError && mounted) {
@@ -119,6 +139,13 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? '이름을 입력해주세요.' : null,
             ),
+            _Field(
+              label: '나이 (선택)',
+              controller: _age,
+              hint: '27',
+              keyboardType: TextInputType.number,
+              validator: _optionalNumber,
+            ),
             _Dropdown<Foot>(
               label: '주발',
               value: _foot,
@@ -132,6 +159,30 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               items: Position.values,
               labelOf: (p) => p.label,
               onChanged: (v) => setState(() => _position = v!),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _Field(
+                    label: '키 (선택, cm)',
+                    controller: _height,
+                    hint: '178',
+                    keyboardType: TextInputType.number,
+                    validator: _optionalNumber,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Field(
+                    label: '몸무게 (선택, kg)',
+                    controller: _weight,
+                    hint: '72',
+                    keyboardType: TextInputType.number,
+                    validator: _optionalNumber,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
             PrimaryButton(

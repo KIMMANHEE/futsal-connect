@@ -1,6 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/user_repository.dart';
+import '../../models/models.dart';
+import '../../models/user_profile.dart';
+
 /// 인증 관련 Riverpod provider 및 컨트롤러.
 ///
 /// 2단계: 이메일/비밀번호 로그인·회원가입·로그아웃을 Firebase Auth로 처리한다.
@@ -39,11 +43,19 @@ class AuthController extends AsyncNotifier<void> {
     });
   }
 
-  /// 이메일/비밀번호 회원가입. 선택적으로 표시 이름을 설정한다.
+  /// 이메일/비밀번호 회원가입 + 프로필 저장.
+  ///
+  /// 계정 생성 → 표시 이름 설정 → Firestore `users/{uid}`에 프로필 저장까지
+  /// 하나의 동작으로 처리한다. (화면 전환은 라우터 리다이렉트가 담당)
   Future<void> signUp({
     required String email,
     required String password,
-    String? displayName,
+    required String name,
+    required Foot foot,
+    required Position position,
+    int? age,
+    int? heightCm,
+    int? weightKg,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
@@ -51,10 +63,21 @@ class AuthController extends AsyncNotifier<void> {
         email: email.trim(),
         password: password,
       );
-      final name = displayName?.trim();
-      if (name != null && name.isNotEmpty) {
-        await cred.user?.updateDisplayName(name);
-      }
+      final user = cred.user!;
+      final trimmedName = name.trim();
+      await user.updateDisplayName(trimmedName);
+      await ref.read(userRepositoryProvider).saveProfile(
+            UserProfile(
+              uid: user.uid,
+              name: trimmedName,
+              email: email.trim(),
+              foot: foot,
+              position: position,
+              age: age,
+              heightCm: heightCm,
+              weightKg: weightKg,
+            ),
+          );
     });
   }
 
@@ -67,6 +90,14 @@ class AuthController extends AsyncNotifier<void> {
 
 final authControllerProvider =
     AsyncNotifierProvider<AuthController, void>(AuthController.new);
+
+/// 현재 로그인 사용자의 Firestore 프로필을 실시간 구독한다.
+/// 미로그인 또는 문서 없음이면 null.
+final currentUserProfileProvider = StreamProvider<UserProfile?>((ref) {
+  final user = ref.watch(authStateProvider).valueOrNull;
+  if (user == null) return Stream.value(null);
+  return ref.watch(userRepositoryProvider).watchProfile(user.uid);
+});
 
 /// FirebaseAuthException 코드를 한국어 메시지로 변환한다.
 String authErrorMessage(Object error) {
