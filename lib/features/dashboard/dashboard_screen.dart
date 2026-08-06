@@ -34,10 +34,13 @@ class DashboardScreen extends ConsumerWidget {
             onPressed: () => context.push('/clubs'),
           ),
           HeaderIconButton(
+            icon: '💰',
+            onPressed: () => context.push('/settlements'),
+          ),
+          HeaderIconButton(
             icon: themeMode == ThemeMode.dark ? '☀️' : '🌙',
             onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           ),
-          const HeaderIconButton(icon: '🔔'),
         ],
       ),
       body: ListView(

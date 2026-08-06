@@ -11,6 +11,7 @@ import '../../features/club/club_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/scoring/scoring_screen.dart';
+import '../../features/settlement/settlement_screen.dart';
 import '../../features/team/rps_screen.dart';
 import '../../features/team/team_composition_screen.dart';
 import '../../features/vote/vote_screen.dart';
@@ -62,6 +63,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const ProfileSetupScreen()),
       GoRoute(path: '/rps', builder: (_, __) => const RpsScreen()),
       GoRoute(path: '/clubs', builder: (_, __) => const ClubScreen()),
+      GoRoute(
+          path: '/settlements', builder: (_, __) => const SettlementScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, navigationShell) =>
             MainShell(navigationShell: navigationShell),
