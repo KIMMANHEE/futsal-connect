@@ -46,6 +46,11 @@ class _TeamCompositionScreenState
       teams[i % 3].add(pool[i]);
     }
     setState(() => _teams = teams);
+    // 경기 진행 화면에서 저장할 수 있도록 팀별 uid를 공유한다.
+    ref.read(currentTeamsProvider.notifier).state = {
+      for (var i = 0; i < _teamColors.length; i++)
+        _teamColors[i]: teams[i].map((p) => p.uid).toList(),
+    };
   }
 
   @override
@@ -122,6 +127,11 @@ class _TeamCompositionScreenState
                     name: _teamNames[_teamColors[i]]!,
                     members: _teams![i],
                   ),
+                const SizedBox(height: 8),
+                PrimaryButton(
+                  label: '이 팀으로 경기 기록하기',
+                  onPressed: () => context.go('/scoring'),
+                ),
                 const SizedBox(height: 8),
                 SecondaryButton(
                   label: '가위바위보 게임 (재미로)',
