@@ -99,4 +99,11 @@ class ClubRepository {
       return data == null ? null : Club.fromDoc(doc.id, data);
     });
   }
+
+  /// 동호회 나가기(멤버 목록에서 자신 제거).
+  Future<void> leaveClub({required String clubId, required String uid}) {
+    return _clubs.doc(clubId).update({
+      'memberUids': FieldValue.arrayRemove([uid]),
+    });
+  }
 }
