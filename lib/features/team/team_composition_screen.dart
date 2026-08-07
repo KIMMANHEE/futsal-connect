@@ -134,7 +134,7 @@ class _TeamCompositionScreenState
                 ),
                 const SizedBox(height: 8),
                 SecondaryButton(
-                  label: '가위바위보 게임 (재미로)',
+                  label: '가위바위보로 주장 순서 정하기',
                   onPressed: () => context.push('/rps'),
                 ),
               ],
