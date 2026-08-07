@@ -10,6 +10,7 @@ import '../../data/match_repository.dart';
 import '../../models/match_record.dart';
 import '../auth/auth_providers.dart';
 import '../club/club_providers.dart';
+import '../team/team_providers.dart';
 import 'scoring_providers.dart';
 
 const _teamName = {
@@ -93,7 +94,10 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
             yellow: _scores[TeamColorToken.yellow]!,
             red: _scores[TeamColorToken.red]!,
             createdBy: user.uid,
+            teams: ref.read(currentTeamsProvider),
           );
+      // 저장한 팀 구성은 한 번 쓰고 비운다.
+      ref.read(currentTeamsProvider.notifier).state = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('경기 결과를 저장했어요.')),
@@ -115,12 +119,30 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     final palette = Theme.of(context).palette;
     final club = ref.watch(currentClubProvider);
     final matches = ref.watch(clubMatchesProvider).valueOrNull ?? const [];
+    final teams = ref.watch(currentTeamsProvider);
 
     return Scaffold(
       appBar: const GradientAppBar(title: '경기 진행'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (teams != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: palette.bgSecondary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '👥 팀 구성 반영됨 — '
+                'Blue ${teams[TeamColorToken.blue]?.length ?? 0} · '
+                'Yellow ${teams[TeamColorToken.yellow]?.length ?? 0} · '
+                'Red ${teams[TeamColorToken.red]?.length ?? 0}명 '
+                '(저장 시 개인 기록에 반영)',
+                style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Column(

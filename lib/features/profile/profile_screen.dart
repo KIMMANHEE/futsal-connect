@@ -22,6 +22,7 @@ class ProfileScreen extends ConsumerWidget {
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
     final club = ref.watch(currentClubProvider);
     final stats = ref.watch(clubStatsProvider);
+    final myStats = ref.watch(myMatchStatsProvider);
     final loading = ref.watch(authControllerProvider).isLoading;
 
     final displayName = (profile?.name.isNotEmpty ?? false)
@@ -62,6 +63,30 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (club != null) ...[
+            const SectionTitle('내 기록'),
+            Row(
+              children: [
+                Expanded(
+                    child: _MiniStat(
+                        value: '${myStats.played}', label: '참여 경기')),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: _MiniStat(value: '${myStats.wins}', label: '승')),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: _MiniStat(
+                        value: '${myStats.winRate}%', label: '승률')),
+              ],
+            ),
+            if (myStats.played == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('팀 구성에서 팀을 나눈 뒤 경기를 저장하면 개인 기록이 쌓여요.',
+                    style: TextStyle(
+                        fontSize: 12, color: palette.textSecondary)),
+              ),
+          ],
           SectionTitle(club == null ? '통계' : '${club.name} 통계'),
           if (club == null)
             Text('동호회에 참여하면 경기 통계가 표시됩니다.',
@@ -93,6 +118,38 @@ class ProfileScreen extends ConsumerWidget {
                 ? null
                 : () => ref.read(authControllerProvider.notifier).signOut(),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 개인 기록용 소형 통계 타일.
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      decoration: BoxDecoration(
+        color: palette.bgSecondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent)),
+          const SizedBox(height: 4),
+          Text(label,
+              style: TextStyle(fontSize: 12, color: palette.textSecondary)),
         ],
       ),
     );
