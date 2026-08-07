@@ -7,5 +7,25 @@
       "source": "functions",
       "codebase": "default"
     }
-  ]
+  ],
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "futsal-connect-d431d",
+          "appId": "1:924489131639:android:bfbb73b59b10dae2588872",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "futsal-connect-d431d",
+          "configurations": {
+            "android": "1:924489131639:android:bfbb73b59b10dae2588872",
+            "web": "1:924489131639:web:450b60c38bb47eb1588872"
+          }
+        }
+      }
+    }
+  }
 }
