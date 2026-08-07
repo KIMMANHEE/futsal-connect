@@ -65,6 +65,14 @@ service cloud.firestore {
       allow read, write: if isMember(clubId);
     }
 
+    // 공지사항: 멤버는 읽기, 작성/삭제는 회장(owner)만.
+    match /clubs/{clubId}/announcements/{announcementId} {
+      allow read: if isMember(clubId);
+      allow create, update, delete: if isSignedIn()
+        && get(/databases/$(database)/documents/clubs/$(clubId)).data.ownerUid
+             == uid();
+    }
+
     // 그 외 모든 문서는 기본 차단.
   }
 }

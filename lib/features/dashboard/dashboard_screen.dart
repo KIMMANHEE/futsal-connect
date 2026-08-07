@@ -8,6 +8,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
 import '../../models/match_record.dart';
 import '../../models/match_vote.dart';
+import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
 import '../scoring/scoring_providers.dart';
 import '../vote/vote_providers.dart';
@@ -22,6 +23,7 @@ class DashboardScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final club = ref.watch(currentClubProvider);
     final latestVote = ref.watch(latestVoteProvider);
+    final latestNotice = ref.watch(latestAnnouncementProvider);
     final matches = ref.watch(clubMatchesProvider).valueOrNull ?? const [];
     final latestMatch = matches.isEmpty ? null : matches.first;
 
@@ -95,6 +97,41 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 4),
+          // 공지사항 (최신 1건)
+          if (club != null)
+            AppCard(
+              onTap: () => context.push('/announcements'),
+              child: Row(
+                children: [
+                  const Text('📢', style: TextStyle(fontSize: 22)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: latestNotice == null
+                        ? Text('공지사항',
+                            style: TextStyle(
+                                fontSize: 14, color: palette.textSecondary))
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('공지 · ${latestNotice.title}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              if (latestNotice.body.isNotEmpty)
+                                Text(latestNotice.body,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: palette.textSecondary)),
+                            ],
+                          ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
           // 다음 경기 배너
           GestureDetector(
             onTap: () => context.go('/vote'),

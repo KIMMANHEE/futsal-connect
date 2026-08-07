@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/profile_setup_screen.dart';
+import '../../features/announcement/announcement_screen.dart';
 import '../../features/auth/splash_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/club/club_detail_screen.dart';
@@ -70,6 +71,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const ClubDetailScreen()),
       GoRoute(
           path: '/scan-join', builder: (_, __) => const ScanJoinScreen()),
+      GoRoute(
+          path: '/announcements',
+          builder: (_, __) => const AnnouncementScreen()),
       GoRoute(
           path: '/settlements', builder: (_, __) => const SettlementScreen()),
       StatefulShellRoute.indexedStack(
