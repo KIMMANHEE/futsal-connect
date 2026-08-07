@@ -23,6 +23,22 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+
+# 앱 아이콘 생성 설정.
+# 아이콘을 바꾸려면 assets/icon/app_icon.png(정사각형)을 교체한 뒤
+#   dart run flutter_launcher_icons
+# 를 실행하면 android/ios/web 아이콘이 한 번에 생성된다.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  web:
+    generated: true
+    image_path: "assets/icon/app_icon.png"
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 23
+  adaptive_icon_background: "#185FA5"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
