@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -41,6 +42,7 @@ class ClubDetailScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _InviteCard(club: club),
+          _QrInviteCard(code: club.inviteCode),
           SectionTitle('멤버 ${club.memberCount}명'),
           membersAsync.when(
             loading: () => const Padding(
@@ -143,6 +145,50 @@ class _InviteCard extends StatelessWidget {
             icon: const Icon(Icons.copy, size: 18),
             label: const Text('복사'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 초대코드 QR. 캡처해 공유하거나 상대가 스캔해 가입할 수 있다.
+/// QR은 스캔 가능성을 위해 항상 흰 배경/검은 모듈로 렌더한다.
+class _QrInviteCard extends StatelessWidget {
+  const _QrInviteCard({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    return AppCard(
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: QrImageView(
+              data: code,
+              version: QrVersions.auto,
+              size: 160,
+              backgroundColor: Colors.white,
+              eyeStyle: const QrEyeStyle(
+                eyeShape: QrEyeShape.square,
+                color: Colors.black,
+              ),
+              dataModuleStyle: const QrDataModuleStyle(
+                dataModuleShape: QrDataModuleShape.square,
+                color: Colors.black,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('QR을 캡처해 공유하거나 상대가 스캔해 가입할 수 있어요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: palette.textSecondary)),
         ],
       ),
     );
