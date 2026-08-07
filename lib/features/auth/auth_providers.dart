@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../data/user_repository.dart';
 import '../../models/models.dart';
@@ -81,10 +82,51 @@ class AuthController extends AsyncNotifier<void> {
     });
   }
 
-  /// 로그아웃.
+  /// Google 계정으로 로그인. 최초 로그인 시 Firestore 프로필을 자동 생성한다.
+  Future<void> signInWithGoogle() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) return; // 사용자가 취소함
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      final result = await _auth.signInWithCredential(credential);
+      final user = result.user;
+      if (user == null) return;
+
+      // 프로필이 없으면(최초 Google 로그인) 기본 프로필을 만든다.
+      final repo = ref.read(userRepositoryProvider);
+      final existing = await repo.getProfiles([user.uid]);
+      if (existing.isEmpty) {
+        await repo.saveProfile(
+          UserProfile(
+            uid: user.uid,
+            name: user.displayName?.trim().isNotEmpty == true
+                ? user.displayName!.trim()
+                : (user.email?.split('@').first ?? '사용자'),
+            email: user.email ?? '',
+            foot: Foot.right,
+            position: Position.midfielder,
+          ),
+        );
+      }
+    });
+  }
+
+  /// 로그아웃. Google 캐시 계정도 함께 해제해 다음 로그인 때 계정 선택이 뜨도록 한다.
   Future<void> signOut() async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() => _auth.signOut());
+    state = await AsyncValue.guard(() async {
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {
+        // Google로 로그인하지 않았어도 무시.
+      }
+      await _auth.signOut();
+    });
   }
 }
 
