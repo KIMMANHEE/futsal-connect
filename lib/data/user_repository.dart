@@ -37,6 +37,26 @@ class UserRepository {
     });
   }
 
+  /// FCM 토큰을 사용자 문서에 추가한다(여러 기기 지원, 중복은 무시).
+  Future<void> addFcmToken(String uid, String token) {
+    return _users.doc(uid).set(
+      {
+        'fcmTokens': FieldValue.arrayUnion([token]),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  /// FCM 토큰 제거(로그아웃 시).
+  Future<void> removeFcmToken(String uid, String token) {
+    return _users.doc(uid).set(
+      {
+        'fcmTokens': FieldValue.arrayRemove([token]),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
   /// 여러 uid의 프로필을 한 번에 조회한다(문서 id whereIn, 30개씩 분할).
   /// 프로필 문서가 없는 uid는 결과에서 제외된다.
   Future<List<UserProfile>> getProfiles(List<String> uids) async {
