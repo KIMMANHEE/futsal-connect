@@ -9,6 +9,7 @@ import '../../features/auth/splash_screen.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/club/club_detail_screen.dart';
 import '../../features/club/club_screen.dart';
+import '../../features/club/scan_join_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/scoring/scoring_screen.dart';
@@ -67,6 +68,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/club-detail',
           builder: (_, __) => const ClubDetailScreen()),
+      GoRoute(
+          path: '/scan-join', builder: (_, __) => const ScanJoinScreen()),
       GoRoute(
           path: '/settlements', builder: (_, __) => const SettlementScreen()),
       StatefulShellRoute.indexedStack(

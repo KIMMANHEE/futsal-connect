@@ -65,6 +65,11 @@ class ClubScreen extends ConsumerWidget {
               label: '초대 코드로 가입',
               onPressed: () => _showJoinDialog(context, ref),
             ),
+            const SizedBox(height: 8),
+            SecondaryButton(
+              label: 'QR 스캔으로 가입',
+              onPressed: () => context.push('/scan-join'),
+            ),
           ],
         ),
       ),
