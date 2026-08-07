@@ -42,6 +42,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // 성공 시 화면 전환은 라우터 리다이렉트가 처리한다.
   }
 
+  Future<void> _googleSignIn() async {
+    await ref.read(authControllerProvider.notifier).signInWithGoogle();
+    final state = ref.read(authControllerProvider);
+    if (state.hasError && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google 로그인 실패: ${authErrorMessage(state.error!)}')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
@@ -76,7 +86,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       TextStyle(fontSize: 13, color: palette.textSecondary)),
             ),
             const SizedBox(height: 12),
-            const _SocialLoginRow(),
+            _GoogleButton(
+              loading: loading,
+              onPressed: loading ? null : _googleSignIn,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text('카카오·Apple 로그인은 준비 중이에요',
+                  style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+            ),
             const SizedBox(height: 16),
             Center(
               child: Wrap(
@@ -211,33 +229,36 @@ InputDecoration _inputDecoration(BuildContext context, String hint) {
   );
 }
 
-/// 소셜 로그인 버튼 3개 (카카오/Apple/이메일). 다음 단계에서 연동 예정.
-class _SocialLoginRow extends StatelessWidget {
-  const _SocialLoginRow();
+/// Google 계정 로그인 버튼.
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton({required this.loading, required this.onPressed});
+
+  final bool loading;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
-    Widget btn(String emoji) => Expanded(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            child: OutlinedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('소셜 로그인은 다음 단계에서 지원 예정입니다.')),
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                backgroundColor: palette.bgSecondary,
-                side: BorderSide(color: palette.border),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(emoji, style: const TextStyle(fontSize: 20)),
-            ),
-          ),
-        );
-    return Row(children: [btn('🔶'), btn('🍎'), btn('📧')]);
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: palette.bgPrimary,
+          foregroundColor: palette.textPrimary,
+          side: BorderSide(color: palette.border),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        icon: const Text('G',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF4285F4))),
+        label: Text(loading ? '로그인 중...' : 'Google 계정으로 계속',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      ),
+    );
   }
 }
