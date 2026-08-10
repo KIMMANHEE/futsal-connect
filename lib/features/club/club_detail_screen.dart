@@ -12,6 +12,8 @@ import '../../models/club.dart';
 import '../../models/user_profile.dart';
 import '../auth/auth_providers.dart';
 import '../team/team_providers.dart';
+import '../tier/tier_badge.dart';
+import '../tier/tier_providers.dart';
 import 'club_providers.dart';
 
 /// 동호회 상세/회원 관리 화면: 현재 동호회의 멤버 명단, 초대코드, 나가기.
@@ -195,7 +197,7 @@ class _QrInviteCard extends StatelessWidget {
   }
 }
 
-class _MemberTile extends StatelessWidget {
+class _MemberTile extends ConsumerWidget {
   const _MemberTile({
     required this.member,
     required this.isOwner,
@@ -207,8 +209,9 @@ class _MemberTile extends StatelessWidget {
   final bool isMe;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).palette;
+    final avg = ref.watch(averageTiersProvider)[member.uid];
     final initials = member.name.isEmpty
         ? '?'
         : (member.name.length >= 2
@@ -246,9 +249,21 @@ class _MemberTile extends StatelessWidget {
                     ],
                   ],
                 ),
-                Text(member.metaLine,
-                    style: TextStyle(
-                        fontSize: 12, color: palette.textSecondary)),
+                Row(
+                  children: [
+                    if (avg != null) ...[
+                      TierBadge(level: avg.round()),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(member.metaLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, color: palette.textSecondary)),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

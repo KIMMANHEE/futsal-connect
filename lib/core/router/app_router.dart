@@ -18,6 +18,7 @@ import '../../features/scoring/scoring_screen.dart';
 import '../../features/settlement/settlement_screen.dart';
 import '../../features/team/rps_screen.dart';
 import '../../features/team/team_composition_screen.dart';
+import '../../features/tier/tier_rating_screen.dart';
 import '../../features/vote/vote_screen.dart';
 import 'go_router_refresh_stream.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -79,6 +80,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/settlements', builder: (_, __) => const SettlementScreen()),
       GoRoute(
           path: '/schedules', builder: (_, __) => const ScheduleScreen()),
+      GoRoute(
+          path: '/tiers', builder: (_, __) => const TierRatingScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, navigationShell) =>
             MainShell(navigationShell: navigationShell),
