@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'draft.dart';
 import 'match_vote.dart' show VoteChoice;
 
 /// 경기 세션 진행 단계.
@@ -42,6 +43,8 @@ class GameDay {
     required this.status,
     required this.attendance,
     this.teamCount,
+    this.mercenaries = const [],
+    this.draft,
     required this.createdBy,
     required this.createdByName,
     this.createdAt,
@@ -59,6 +62,12 @@ class GameDay {
 
   /// 확정 팀 수(회장이 설정, 없으면 제안값 사용).
   final int? teamCount;
+
+  /// 용병(계정 없는 임시 인원).
+  final List<Mercenary> mercenaries;
+
+  /// 가위바위보 드래프트 상태(시작 전이면 null).
+  final Draft? draft;
   final String createdBy;
   final String createdByName;
   final DateTime? createdAt;
@@ -105,12 +114,29 @@ class GameDay {
     return const TeamSuggestion(2, '2팀 · 용병으로 6:6 구성');
   }
 
+  /// ref(회원 uid 또는 용병 id)의 표시 이름. 회원은 [memberName]으로 조회.
+  String nameOfRef(String ref, String Function(String uid) memberName) {
+    for (final m in mercenaries) {
+      if (m.id == ref) return m.name;
+    }
+    return memberName(ref);
+  }
+
   factory GameDay.fromDoc(String clubId, String id, Map<String, dynamic> map) {
     final raw = (map['attendance'] as Map?) ?? const {};
     final attendance = <String, String>{};
     raw.forEach((k, v) {
       if (k is String && v is String) attendance[k] = v;
     });
+    final rawMercs = (map['mercenaries'] as List?) ?? const [];
+    final mercs = rawMercs
+        .whereType<Map>()
+        .map((m) => Mercenary.fromMap(Map<String, dynamic>.from(m)))
+        .toList();
+    final rawDraft = map['draft'];
+    final draft = rawDraft is Map
+        ? Draft.fromMap(Map<String, dynamic>.from(rawDraft))
+        : null;
     return GameDay(
       id: id,
       clubId: clubId,
@@ -120,6 +146,8 @@ class GameDay {
       status: GameDayStatus.parse(map['status'] as String?),
       attendance: attendance,
       teamCount: (map['teamCount'] as num?)?.toInt(),
+      mercenaries: mercs,
+      draft: draft,
       createdBy: (map['createdBy'] as String?) ?? '',
       createdByName: (map['createdByName'] as String?) ?? '',
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
