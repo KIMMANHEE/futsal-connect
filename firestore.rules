@@ -75,6 +75,10 @@ service cloud.firestore {
       allow read: if isMember(clubId);
       allow write: if isMember(clubId) && uid() == raterUid;
     }
+    // 경기 세션(출석 투표 등): 멤버 read/write.
+    match /clubs/{clubId}/gamedays/{gameDayId} {
+      allow read, write: if isMember(clubId);
+    }
 
     // 공지사항: 멤버는 읽기, 작성/삭제는 회장(owner)만.
     match /clubs/{clubId}/announcements/{announcementId} {
