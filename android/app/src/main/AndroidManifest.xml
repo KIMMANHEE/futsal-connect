@@ -43,5 +43,14 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- 토스 송금 딥링크 실행(url_launcher canLaunchUrl) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="supertoss"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
     </queries>
 </manifest>
