@@ -6,7 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/chat_repository.dart';
-import '../../models/models.dart' as mock;
+import '../../models/models.dart' as models;
 import '../auth/auth_providers.dart';
 import '../club/club_providers.dart';
 import 'chat_providers.dart';
@@ -115,7 +115,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   itemBuilder: (context, i) {
                     final m = messages[i];
                     return ChatBubble(
-                      message: mock.ChatMessage(
+                      message: models.ChatMessage(
                         senderName: m.senderName,
                         senderInitials: m.initials,
                         text: m.text,

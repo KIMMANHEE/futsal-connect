@@ -132,33 +132,41 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          // 다음 경기 배너
-          GestureDetector(
-            onTap: () => context.go('/vote'),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: AppColors.headerGradient,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('다음 경기',
-                      style: TextStyle(fontSize: 13, color: Colors.white70)),
-                  SizedBox(height: 4),
-                  Text('2025.01.15 19:00',
-                      style: TextStyle(
+          // 다음 경기 배너 (진행 중인 투표의 일시/장소를 표시)
+          if (latestVote != null)
+            GestureDetector(
+              onTap: () => context.go('/vote'),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: AppColors.headerGradient,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('다음 경기',
+                        style: TextStyle(fontSize: 13, color: Colors.white70)),
+                    const SizedBox(height: 4),
+                    Text(
+                      latestVote.matchInfo.isNotEmpty
+                          ? latestVote.matchInfo
+                          : latestVote.title,
+                      style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white)),
-                  SizedBox(height: 4),
-                  Text('강남 풋살장 A코트',
-                      style: TextStyle(fontSize: 13, color: Colors.white70)),
-                ],
+                          color: Colors.white),
+                    ),
+                    if (latestVote.place.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(latestVote.place,
+                          style: const TextStyle(
+                              fontSize: 13, color: Colors.white70)),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
           const SectionTitle('진행 중인 투표'),
           if (latestVote == null)
             AppCard(
