@@ -67,6 +67,9 @@ service cloud.firestore {
     match /clubs/{clubId}/schedules/{scheduleId} {
       allow read, write: if isMember(clubId);
     }
+    match /clubs/{clubId}/rps/{docId} {
+      allow read, write: if isMember(clubId);
+    }
 
     // 공지사항: 멤버는 읽기, 작성/삭제는 회장(owner)만.
     match /clubs/{clubId}/announcements/{announcementId} {
