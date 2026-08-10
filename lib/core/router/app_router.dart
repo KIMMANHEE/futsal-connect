@@ -13,6 +13,7 @@ import '../../features/club/club_screen.dart';
 import '../../features/club/scan_join_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/schedule/schedule_screen.dart';
 import '../../features/scoring/scoring_screen.dart';
 import '../../features/settlement/settlement_screen.dart';
 import '../../features/team/rps_screen.dart';
@@ -76,6 +77,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const AnnouncementScreen()),
       GoRoute(
           path: '/settlements', builder: (_, __) => const SettlementScreen()),
+      GoRoute(
+          path: '/schedules', builder: (_, __) => const ScheduleScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, navigationShell) =>
             MainShell(navigationShell: navigationShell),
