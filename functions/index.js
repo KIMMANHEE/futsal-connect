@@ -90,6 +90,32 @@ exports.onNewVote = onDocumentCreated(
   }
 );
 
+exports.onNewGameDay = onDocumentCreated(
+  "clubs/{clubId}/gamedays/{gameDayId}",
+  async (event) => {
+    const data = event.data && event.data.data();
+    if (!data) return;
+    const dt = data.dateTime && data.dateTime.toDate
+      ? data.dateTime.toDate()
+      : null;
+    const when = dt
+      ? dt.toLocaleString("ko-KR", {
+          timeZone: "Asia/Seoul",
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      : "";
+    await notifyClub(event.params.clubId, data.createdBy, {
+      title: "⚽ 새 경기 세션 · 출석 투표",
+      body: [when, data.place].filter(Boolean).join(" · ") ||
+        data.title || "출석 투표가 열렸어요",
+    });
+  }
+);
+
 exports.onNewSchedule = onDocumentCreated(
   "clubs/{clubId}/schedules/{scheduleId}",
   async (event) => {

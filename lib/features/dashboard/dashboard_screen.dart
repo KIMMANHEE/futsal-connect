@@ -10,6 +10,7 @@ import '../../models/match_record.dart';
 import '../../models/match_vote.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
+import '../gameday/game_day_providers.dart';
 import '../schedule/schedule_providers.dart';
 import '../scoring/scoring_providers.dart';
 import '../vote/vote_providers.dart';
@@ -23,6 +24,7 @@ class DashboardScreen extends ConsumerWidget {
     final palette = Theme.of(context).palette;
     final themeMode = ref.watch(themeModeProvider);
     final club = ref.watch(currentClubProvider);
+    final currentGameDay = ref.watch(currentGameDayProvider);
     final nextSchedule = ref.watch(nextScheduleProvider);
     final latestVote = ref.watch(latestVoteProvider);
     final latestNotice = ref.watch(latestAnnouncementProvider);
@@ -138,9 +140,16 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          // 다음 경기 배너: 등록된 경기 일정이 있으면 우선 표시하고,
-          // 없으면 진행 중인 투표의 일시/장소를 대신 보여준다.
-          if (nextSchedule != null)
+          // 다음 경기 배너: 경기 세션 > 등록 일정 > 진행 중 투표 순으로 표시.
+          if (currentGameDay != null)
+            _NextMatchBanner(
+              onTap: () => context.push('/gameday/${currentGameDay.id}'),
+              headline: currentGameDay.dateTimeLabel,
+              place: currentGameDay.place.isNotEmpty
+                  ? '${currentGameDay.place} · 참석 ${currentGameDay.joinCount}명'
+                  : '참석 ${currentGameDay.joinCount}명 · ${currentGameDay.status.label}',
+            )
+          else if (nextSchedule != null)
             _NextMatchBanner(
               onTap: () => context.push('/schedules'),
               headline: nextSchedule.dateTimeLabel,
@@ -153,6 +162,25 @@ class DashboardScreen extends ConsumerWidget {
                   ? latestVote.matchInfo
                   : latestVote.title,
               place: latestVote.place,
+            ),
+          // 경기 세션 진입
+          if (club != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: AppCard(
+                onTap: () => context.push('/gamedays'),
+                child: Row(
+                  children: [
+                    const Text('⚽', style: TextStyle(fontSize: 22)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('경기 세션 · 출석 투표',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
             ),
           const SectionTitle('진행 중인 투표'),
           if (latestVote == null)
