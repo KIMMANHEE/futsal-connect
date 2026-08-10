@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/storage_repository.dart';
+import '../../data/user_repository.dart';
 import '../auth/auth_providers.dart';
 import '../club/club_providers.dart';
 import '../scoring/scoring_providers.dart';
@@ -44,7 +47,11 @@ class ProfileScreen extends ConsumerWidget {
           Center(
             child: Column(
               children: [
-                AppAvatar(label: initials, size: 80),
+                _ProfileAvatar(
+                  uid: user?.uid,
+                  initials: initials,
+                  photoUrl: profile?.photoUrl,
+                ),
                 const SizedBox(height: 8),
                 Text(displayName,
                     style: const TextStyle(
@@ -118,6 +125,101 @@ class ProfileScreen extends ConsumerWidget {
                 ? null
                 : () => ref.read(authControllerProvider.notifier).signOut(),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 탭하면 갤러리에서 사진을 골라 프로필 사진을 업로드하는 아바타.
+class _ProfileAvatar extends ConsumerStatefulWidget {
+  const _ProfileAvatar({
+    required this.uid,
+    required this.initials,
+    required this.photoUrl,
+  });
+
+  final String? uid;
+  final String initials;
+  final String? photoUrl;
+
+  @override
+  ConsumerState<_ProfileAvatar> createState() => _ProfileAvatarState();
+}
+
+class _ProfileAvatarState extends ConsumerState<_ProfileAvatar> {
+  bool _uploading = false;
+
+  Future<void> _pickAndUpload() async {
+    final uid = widget.uid;
+    if (uid == null || _uploading) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      setState(() => _uploading = true);
+      final bytes = await picked.readAsBytes();
+      final url =
+          await ref.read(storageRepositoryProvider).uploadProfileImage(uid, bytes);
+      await ref.read(userRepositoryProvider).updatePhotoUrl(uid, url);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('프로필 사진을 변경했어요.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('사진 업로드 실패: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _pickAndUpload,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AppAvatar(
+            label: widget.initials,
+            size: 80,
+            imageUrl: widget.photoUrl,
+          ),
+          if (_uploading)
+            const SizedBox(
+              width: 80,
+              height: 80,
+              child: CircleAvatar(
+                backgroundColor: Colors.black45,
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
+                ),
+              ),
+            )
+          else
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(5),
+                decoration: const BoxDecoration(
+                  color: AppColors.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.camera_alt,
+                    size: 16, color: Colors.white),
+              ),
+            ),
         ],
       ),
     );
