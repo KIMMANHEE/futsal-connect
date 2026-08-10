@@ -16,6 +16,7 @@ class UserProfile {
     this.age,
     this.heightCm,
     this.weightKg,
+    this.photoUrl,
     this.createdAt,
   });
 
@@ -27,6 +28,10 @@ class UserProfile {
   final int? age;
   final int? heightCm;
   final int? weightKg;
+
+  /// 프로필 사진 다운로드 URL(없으면 null). Storage 업로드 후 별도로 저장된다.
+  /// `toMap`에는 포함하지 않아 프로필 수정 저장 시 사진이 지워지지 않는다.
+  final String? photoUrl;
   final DateTime? createdAt;
 
   /// "수비 • 오른발 • 178cm" 형태의 메타 문자열 (값이 있을 때만 조합).
@@ -78,6 +83,7 @@ class UserProfile {
       age: (map['age'] as num?)?.toInt(),
       heightCm: (map['heightCm'] as num?)?.toInt(),
       weightKg: (map['weightKg'] as num?)?.toInt(),
+      photoUrl: (map['photoUrl'] as String?),
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
     );
   }

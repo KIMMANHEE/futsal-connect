@@ -37,6 +37,11 @@ class UserRepository {
     });
   }
 
+  /// 프로필 사진 URL만 갱신한다(다른 필드는 건드리지 않음).
+  Future<void> updatePhotoUrl(String uid, String url) {
+    return _users.doc(uid).set({'photoUrl': url}, SetOptions(merge: true));
+  }
+
   /// FCM 토큰을 사용자 문서에 추가한다(여러 기기 지원, 중복은 무시).
   Future<void> addFcmToken(String uid, String token) {
     return _users.doc(uid).set(

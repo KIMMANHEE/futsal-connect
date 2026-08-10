@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Futsal Connect — Firebase Storage 보안 규칙
+//
+// 이 파일을 Firebase 콘솔의 Storage → 규칙(Rules)에 붙여넣거나
+// `firebase deploy --only storage`로 배포한다.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // 프로필 사진: 로그인 사용자는 조회 가능(멤버끼리 표시),
+    // 업로드/수정/삭제는 본인 폴더에서만. 이미지 5MB 이하만 허용.
+    match /users/{uid}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+                   && request.auth.uid == uid
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

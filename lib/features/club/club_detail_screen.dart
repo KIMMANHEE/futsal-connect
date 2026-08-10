@@ -223,7 +223,7 @@ class _MemberTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppAvatar(label: initials),
+          AppAvatar(label: initials, imageUrl: member.photoUrl),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

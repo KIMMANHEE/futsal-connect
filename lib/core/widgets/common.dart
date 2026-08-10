@@ -207,27 +207,41 @@ class AppAvatar extends StatelessWidget {
     required this.label,
     this.size = 40,
     this.color = AppColors.accent,
+    this.imageUrl,
   });
 
   final String label;
   final double size;
   final Color color;
 
+  /// 있으면 이 이미지를 원형으로 표시하고, 없으면 [label] 이니셜을 표시한다.
+  final String? imageUrl;
+
   @override
   Widget build(BuildContext context) {
+    final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * 0.4,
-          fontWeight: FontWeight.w600,
-        ),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        image: hasImage
+            ? DecorationImage(
+                image: NetworkImage(imageUrl!), fit: BoxFit.cover)
+            : null,
       ),
+      child: hasImage
+          ? null
+          : Text(
+              label,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: size * 0.4,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
     );
   }
 }
