@@ -16,8 +16,8 @@ class AppBottomNav extends StatelessWidget {
 
   static const _items = <_NavItem>[
     _NavItem('🏠', 'Home'),
-    _NavItem('✋', 'Vote'),
-    _NavItem('👥', 'Teams'),
+    _NavItem('📋', '세션'),
+    _NavItem('👥', '팀편성'),
     _NavItem('⚽', 'Score'),
     _NavItem('💬', 'Chat'),
     _NavItem('👤', 'Profile'),
