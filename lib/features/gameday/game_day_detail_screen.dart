@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -213,26 +214,33 @@ class GameDayDetailScreen extends ConsumerWidget {
                   ),
               ],
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: palette.bgSecondary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Text('🧩', style: TextStyle(fontSize: 20)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '다음 단계: 가위바위보 드래프트로 팀 편성 (다음 업데이트에서 연결됩니다)',
-                        style: TextStyle(
-                            fontSize: 12, color: palette.textSecondary),
+              // 팀 편성 드래프트 진입(투표 마감 후)
+              if (gd.status != GameDayStatus.voting)
+                PrimaryButton(
+                  label: gd.draft == null ? '가위바위보 팀 편성 시작' : '팀 편성 이어보기',
+                  onPressed: () => context.push('/gameday/${gd.id}/draft'),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.bgSecondary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Text('🧩', style: TextStyle(fontSize: 20)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '투표를 마감하면 가위바위보 팀 편성으로 넘어갈 수 있어요.',
+                          style: TextStyle(
+                              fontSize: 12, color: palette.textSecondary),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
             ],
           );
         },

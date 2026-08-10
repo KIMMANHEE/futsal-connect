@@ -12,6 +12,7 @@ import '../../features/club/club_detail_screen.dart';
 import '../../features/club/club_screen.dart';
 import '../../features/club/scan_join_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
+import '../../features/gameday/draft_screen.dart';
 import '../../features/gameday/game_day_detail_screen.dart';
 import '../../features/gameday/game_day_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -90,6 +91,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/gameday/:id',
           builder: (_, state) =>
               GameDayDetailScreen(gameDayId: state.pathParameters['id']!)),
+      GoRoute(
+          path: '/gameday/:id/draft',
+          builder: (_, state) =>
+              DraftScreen(gameDayId: state.pathParameters['id']!)),
       StatefulShellRoute.indexedStack(
         builder: (_, __, navigationShell) =>
             MainShell(navigationShell: navigationShell),

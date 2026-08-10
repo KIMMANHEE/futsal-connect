@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/draft.dart';
 import '../models/game_day.dart';
 import '../models/match_vote.dart' show VoteChoice;
 import 'user_repository.dart' show firestoreProvider;
@@ -79,6 +80,31 @@ class GameDayRepository {
       {'teamCount': teamCount},
       SetOptions(merge: true),
     );
+  }
+
+  /// 용병 목록을 통째로 저장한다.
+  Future<void> setMercenaries(
+      String clubId, String id, List<Mercenary> mercs) {
+    return _col(clubId).doc(id).set(
+      {'mercenaries': mercs.map((m) => m.toMap()).toList()},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 드래프트 상태를 저장한다(전체 갱신).
+  Future<void> saveDraft(String clubId, String id, Draft draft) {
+    return _col(clubId).doc(id).set(
+      {'draft': draft.toMap(), 'status': GameDayStatus.drafting.name},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 드래프트를 초기화하고 투표 마감 상태로 되돌린다.
+  Future<void> clearDraft(String clubId, String id) {
+    return _col(clubId).doc(id).update({
+      'draft': FieldValue.delete(),
+      'status': GameDayStatus.locked.name,
+    });
   }
 
   Future<void> delete(String clubId, String id) {
