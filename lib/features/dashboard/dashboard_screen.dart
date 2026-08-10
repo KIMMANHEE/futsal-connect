@@ -10,6 +10,7 @@ import '../../models/match_record.dart';
 import '../../models/match_vote.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
+import '../schedule/schedule_providers.dart';
 import '../scoring/scoring_providers.dart';
 import '../vote/vote_providers.dart';
 
@@ -22,6 +23,7 @@ class DashboardScreen extends ConsumerWidget {
     final palette = Theme.of(context).palette;
     final themeMode = ref.watch(themeModeProvider);
     final club = ref.watch(currentClubProvider);
+    final nextSchedule = ref.watch(nextScheduleProvider);
     final latestVote = ref.watch(latestVoteProvider);
     final latestNotice = ref.watch(latestAnnouncementProvider);
     final matches = ref.watch(clubMatchesProvider).valueOrNull ?? const [];
@@ -34,6 +36,10 @@ class DashboardScreen extends ConsumerWidget {
           HeaderIconButton(
             icon: '🏟️',
             onPressed: () => context.push('/clubs'),
+          ),
+          HeaderIconButton(
+            icon: '🗓️',
+            onPressed: () => context.push('/schedules'),
           ),
           HeaderIconButton(
             icon: '💰',
@@ -132,40 +138,21 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          // 다음 경기 배너 (진행 중인 투표의 일시/장소를 표시)
-          if (latestVote != null)
-            GestureDetector(
+          // 다음 경기 배너: 등록된 경기 일정이 있으면 우선 표시하고,
+          // 없으면 진행 중인 투표의 일시/장소를 대신 보여준다.
+          if (nextSchedule != null)
+            _NextMatchBanner(
+              onTap: () => context.push('/schedules'),
+              headline: nextSchedule.dateTimeLabel,
+              place: nextSchedule.place,
+            )
+          else if (latestVote != null)
+            _NextMatchBanner(
               onTap: () => context.go('/vote'),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: AppColors.headerGradient,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('다음 경기',
-                        style: TextStyle(fontSize: 13, color: Colors.white70)),
-                    const SizedBox(height: 4),
-                    Text(
-                      latestVote.matchInfo.isNotEmpty
-                          ? latestVote.matchInfo
-                          : latestVote.title,
-                      style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white),
-                    ),
-                    if (latestVote.place.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(latestVote.place,
-                          style: const TextStyle(
-                              fontSize: 13, color: Colors.white70)),
-                    ],
-                  ],
-                ),
-              ),
+              headline: latestVote.matchInfo.isNotEmpty
+                  ? latestVote.matchInfo
+                  : latestVote.title,
+              place: latestVote.place,
             ),
           const SectionTitle('진행 중인 투표'),
           if (latestVote == null)
@@ -246,6 +233,51 @@ class DashboardScreen extends ConsumerWidget {
           else
             _RecentMatchCard(match: latestMatch),
         ],
+      ),
+    );
+  }
+}
+
+/// 대시보드 상단의 "다음 경기" 그라데이션 배너.
+class _NextMatchBanner extends StatelessWidget {
+  const _NextMatchBanner({
+    required this.onTap,
+    required this.headline,
+    required this.place,
+  });
+
+  final VoidCallback onTap;
+  final String headline;
+  final String place;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: AppColors.headerGradient,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('다음 경기',
+                style: TextStyle(fontSize: 13, color: Colors.white70)),
+            const SizedBox(height: 4),
+            Text(headline,
+                style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white)),
+            if (place.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(place,
+                  style: const TextStyle(fontSize: 13, color: Colors.white70)),
+            ],
+          ],
+        ),
       ),
     );
   }
