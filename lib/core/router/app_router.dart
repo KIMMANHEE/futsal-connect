@@ -17,15 +17,14 @@ import '../../features/gameday/draft_screen.dart';
 import '../../features/gameday/game_day_detail_screen.dart';
 import '../../features/gameday/game_day_screen.dart';
 import '../../features/gameday/match_board_screen.dart';
+import '../../features/gameday/teams_tab_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/schedule/schedule_screen.dart';
 import '../../features/scoring/scoring_screen.dart';
 import '../../features/settlement/game_settlement_screen.dart';
 import '../../features/settlement/settlement_screen.dart';
 import '../../features/team/rps_screen.dart';
-import '../../features/team/team_composition_screen.dart';
 import '../../features/tier/tier_rating_screen.dart';
-import '../../features/vote/vote_screen.dart';
 import 'go_router_refresh_stream.dart';
 import '../widgets/app_bottom_nav.dart';
 
@@ -115,12 +114,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: '/main', builder: (_, __) => const DashboardScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/vote', builder: (_, __) => const VoteScreen()),
+            GoRoute(path: '/vote', builder: (_, __) => const GameDayScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
                 path: '/teams',
-                builder: (_, __) => const TeamCompositionScreen()),
+                builder: (_, __) => const TeamsTabScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(

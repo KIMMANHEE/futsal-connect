@@ -20,6 +20,11 @@ const _hands = ['✊', '✌️', '✋'];
 
 enum _Sort { name, myTier, avgTier }
 
+/// 이름에서 아바타용 이니셜(앞 2글자) 추출.
+String _initials(String name) => name.isEmpty
+    ? '?'
+    : (name.length >= 2 ? name.substring(0, 2) : name);
+
 /// 가위바위보 드래프트 화면.
 ///
 /// 회장이 주장을 지명하고 용병을 추가한 뒤, 주장들이 매 라운드 가위바위보를 해
@@ -75,6 +80,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
                   ? membersById[u]!.name
                   : '알 수 없음';
           String refName(String ref) => gd.nameOfRef(ref, memberName);
+          String? photoOf(String ref) => membersById[ref]?.photoUrl;
 
           final draft = gd.draft;
           if (draft == null || draft.phase == DraftPhase.setup) {
@@ -82,6 +88,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
               gd: gd,
               isOwner: isOwner,
               memberName: memberName,
+              photoOf: photoOf,
               selectedCaptains: _selectedCaptains,
               mercController: _mercController,
               onToggleCaptain: (u) => setState(() {
@@ -103,6 +110,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
             uid: uid,
             isOwner: isOwner,
             refName: refName,
+            photoOf: photoOf,
             sort: _sort,
             myRatings:
                 ref.watch(myRatingsProvider).valueOrNull ?? const {},
@@ -214,6 +222,7 @@ class _SetupView extends StatelessWidget {
     required this.gd,
     required this.isOwner,
     required this.memberName,
+    required this.photoOf,
     required this.selectedCaptains,
     required this.mercController,
     required this.onToggleCaptain,
@@ -225,6 +234,7 @@ class _SetupView extends StatelessWidget {
   final GameDay gd;
   final bool isOwner;
   final String Function(String) memberName;
+  final String? Function(String) photoOf;
   final List<String> selectedCaptains;
   final TextEditingController mercController;
   final ValueChanged<String> onToggleCaptain;
@@ -292,6 +302,10 @@ class _SetupView extends StatelessWidget {
               border: color != null ? Border.all(color: color, width: 2) : null,
             ),
             child: ListTile(
+              leading: AppAvatar(
+                  label: _initials(memberName(u)),
+                  size: 36,
+                  imageUrl: photoOf(u)),
               title: Text(memberName(u)),
               trailing: selected
                   ? Text(idx < teamCount ? '${draftColorOrder[idx].name} 주장' : '선택됨',
@@ -359,6 +373,7 @@ class _DraftView extends StatelessWidget {
     required this.uid,
     required this.isOwner,
     required this.refName,
+    required this.photoOf,
     required this.sort,
     required this.myRatings,
     required this.avgTiers,
@@ -375,6 +390,7 @@ class _DraftView extends StatelessWidget {
   final String? uid;
   final bool isOwner;
   final String Function(String) refName;
+  final String? Function(String) photoOf;
   final _Sort sort;
   final Map<String, int> myRatings;
   final Map<String, double> avgTiers;
@@ -427,6 +443,7 @@ class _DraftView extends StatelessWidget {
             draft: draft,
             palette: palette,
             refName: refName,
+            photoOf: photoOf,
             canAct: _canPick,
             iAmCurrent: _iAmCurrentCaptain,
             isOwner: isOwner,
@@ -532,6 +549,7 @@ class _PickingSection extends StatelessWidget {
     required this.draft,
     required this.palette,
     required this.refName,
+    required this.photoOf,
     required this.canAct,
     required this.iAmCurrent,
     required this.isOwner,
@@ -546,6 +564,7 @@ class _PickingSection extends StatelessWidget {
   final Draft draft;
   final AppPalette palette;
   final String Function(String) refName;
+  final String? Function(String) photoOf;
   final bool canAct;
   final bool iAmCurrent;
   final bool isOwner;
@@ -619,7 +638,10 @@ class _PickingSection extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: ListTile(
-              dense: true,
+              leading: AppAvatar(
+                  label: _initials(refName(ref)),
+                  size: 38,
+                  imageUrl: photoOf(ref)),
               title: Text(refName(ref)),
               subtitle: _tierSubtitle(ref),
               trailing: canAct

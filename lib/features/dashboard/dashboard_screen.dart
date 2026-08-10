@@ -7,13 +7,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
 import '../../models/match_record.dart';
-import '../../models/match_vote.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
 import '../gameday/game_day_providers.dart';
 import '../schedule/schedule_providers.dart';
 import '../scoring/scoring_providers.dart';
-import '../vote/vote_providers.dart';
 
 /// 메인 대시보드 (프로토타입 `main-screen`) — 탭1 Home.
 class DashboardScreen extends ConsumerWidget {
@@ -26,7 +24,6 @@ class DashboardScreen extends ConsumerWidget {
     final club = ref.watch(currentClubProvider);
     final currentGameDay = ref.watch(currentGameDayProvider);
     final nextSchedule = ref.watch(nextScheduleProvider);
-    final latestVote = ref.watch(latestVoteProvider);
     final latestNotice = ref.watch(latestAnnouncementProvider);
     final matches = ref.watch(clubMatchesProvider).valueOrNull ?? const [];
     final latestMatch = matches.isEmpty ? null : matches.first;
@@ -140,7 +137,7 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          // 다음 경기 배너: 경기 세션 > 등록 일정 > 진행 중 투표 순으로 표시.
+          // 다음 경기 배너: 경기 세션 > 등록 일정 순으로 표시.
           if (currentGameDay != null)
             _NextMatchBanner(
               onTap: () => context.push('/gameday/${currentGameDay.id}'),
@@ -154,33 +151,6 @@ class DashboardScreen extends ConsumerWidget {
               onTap: () => context.push('/schedules'),
               headline: nextSchedule.dateTimeLabel,
               place: nextSchedule.place,
-            )
-          else if (latestVote != null)
-            _NextMatchBanner(
-              onTap: () => context.go('/vote'),
-              headline: latestVote.matchInfo.isNotEmpty
-                  ? latestVote.matchInfo
-                  : latestVote.title,
-              place: latestVote.place,
-            ),
-          // 경기 세션 진입
-          if (club != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: AppCard(
-                onTap: () => context.push('/gamedays'),
-                child: Row(
-                  children: [
-                    const Text('⚽', style: TextStyle(fontSize: 22)),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('경기 세션 · 출석 투표',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
-                    ),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-              ),
             ),
           // 월 회비 진입
           if (club != null)
@@ -201,67 +171,6 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          const SectionTitle('진행 중인 투표'),
-          if (latestVote == null)
-            AppCard(
-              onTap: () => context.go('/vote'),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      club == null ? '동호회에 참여하면 투표가 열립니다' : '진행 중인 투표가 없어요',
-                      style:
-                          TextStyle(fontSize: 14, color: palette.textSecondary),
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            )
-          else
-            LeftAccentContainer(
-              accent: AppColors.accent,
-              background: palette.bgSecondary,
-              radius: 8,
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(latestVote.title,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  Text(
-                    '참여 ${latestVote.countOf(VoteChoice.join)} · '
-                    '불참 ${latestVote.countOf(VoteChoice.absent)} · '
-                    '미정 ${latestVote.countOf(VoteChoice.undecided)}',
-                    style:
-                        TextStyle(fontSize: 13, color: palette.textSecondary),
-                  ),
-                  const SizedBox(height: 8),
-                  SecondaryButton(
-                    label: '투표하러 가기',
-                    onPressed: () => context.go('/vote'),
-                  ),
-                ],
-              ),
-            ),
-          const SectionTitle('팀 구성'),
-          AppCard(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                const Text('👥', style: TextStyle(fontSize: 32)),
-                const SizedBox(height: 8),
-                const Text('팀 구성 시작하기',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
-                SecondaryButton(
-                  label: '선호도 설정',
-                  onPressed: () => context.go('/teams'),
-                ),
-              ],
-            ),
-          ),
           const SectionTitle('최근 경기'),
           if (latestMatch == null)
             AppCard(
