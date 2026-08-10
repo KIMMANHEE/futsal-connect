@@ -222,6 +222,11 @@ class GameDayDetailScreen extends ConsumerWidget {
                   onPressed: () => context.push('/gameday/${gd.id}/play'),
                 ),
                 const SizedBox(height: 8),
+                SecondaryButton(
+                  label: '구장비 정산',
+                  onPressed: () => context.push('/gameday/${gd.id}/settle'),
+                ),
+                const SizedBox(height: 8),
               ],
               // 팀 편성 드래프트 진입(투표 마감 후)
               if (gd.status != GameDayStatus.voting)

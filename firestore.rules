@@ -70,6 +70,10 @@ service cloud.firestore {
     match /clubs/{clubId}/rps/{docId} {
       allow read, write: if isMember(clubId);
     }
+    // 월 회비: 멤버 read/write(납부·대납 체크).
+    match /clubs/{clubId}/dues/{month} {
+      allow read, write: if isMember(clubId);
+    }
     // 회원 상호 등급 평가: 멤버는 읽기(평균 계산), 쓰기는 본인 평가 문서만.
     match /clubs/{clubId}/ratings/{raterUid} {
       allow read: if isMember(clubId);

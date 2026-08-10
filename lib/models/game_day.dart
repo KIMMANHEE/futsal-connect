@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'draft.dart';
+import 'fee.dart';
 import 'match_vote.dart' show VoteChoice;
 
 /// 경기 세션 진행 단계.
@@ -45,6 +46,8 @@ class GameDay {
     this.teamCount,
     this.mercenaries = const [],
     this.draft,
+    this.fee,
+    this.payments = const {},
     required this.createdBy,
     required this.createdByName,
     this.createdAt,
@@ -68,6 +71,12 @@ class GameDay {
 
   /// 가위바위보 드래프트 상태(시작 전이면 null).
   final Draft? draft;
+
+  /// 순위별 구장비 설정(없으면 null).
+  final FeeSettings? fee;
+
+  /// ref(uid/용병id) -> 납부 상태.
+  final Map<String, Payment> payments;
   final String createdBy;
   final String createdByName;
   final DateTime? createdAt;
@@ -137,6 +146,16 @@ class GameDay {
     final draft = rawDraft is Map
         ? Draft.fromMap(Map<String, dynamic>.from(rawDraft))
         : null;
+    final rawFee = map['fee'];
+    final fee = rawFee is Map
+        ? FeeSettings.fromMap(Map<String, dynamic>.from(rawFee))
+        : null;
+    final payments = <String, Payment>{};
+    (map['payments'] as Map?)?.forEach((k, v) {
+      if (k is String && v is Map) {
+        payments[k] = Payment.fromMap(Map<String, dynamic>.from(v));
+      }
+    });
     return GameDay(
       id: id,
       clubId: clubId,
@@ -148,6 +167,8 @@ class GameDay {
       teamCount: (map['teamCount'] as num?)?.toInt(),
       mercenaries: mercs,
       draft: draft,
+      fee: fee,
+      payments: payments,
       createdBy: (map['createdBy'] as String?) ?? '',
       createdByName: (map['createdByName'] as String?) ?? '',
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),

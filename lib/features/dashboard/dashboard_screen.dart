@@ -182,6 +182,25 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          // 월 회비 진입
+          if (club != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: AppCard(
+                onTap: () => context.push('/dues'),
+                child: Row(
+                  children: [
+                    const Text('💳', style: TextStyle(fontSize: 22)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('월 회비',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
           const SectionTitle('진행 중인 투표'),
           if (latestVote == null)
             AppCard(

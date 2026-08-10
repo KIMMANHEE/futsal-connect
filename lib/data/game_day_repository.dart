@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/draft.dart';
+import '../models/fee.dart';
 import '../models/game_day.dart';
 import '../models/match_vote.dart' show VoteChoice;
 import 'user_repository.dart' show firestoreProvider;
@@ -105,6 +106,27 @@ class GameDayRepository {
       'draft': FieldValue.delete(),
       'status': GameDayStatus.locked.name,
     });
+  }
+
+  /// 순위별 구장비 + 계좌 설정.
+  Future<void> setFee(String clubId, String id, FeeSettings fee) {
+    return _col(clubId).doc(id).set(
+      {'fee': fee.toMap()},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 한 사람의 납부 상태를 설정한다(대납이면 [paidByUid] 지정).
+  Future<void> setPayment(String clubId, String id, String ref,
+      {required bool paid, String? paidByUid}) {
+    return _col(clubId).doc(id).set(
+      {
+        'payments': {
+          ref: {'paid': paid, if (paidByUid != null) 'paidByUid': paidByUid}
+        }
+      },
+      SetOptions(merge: true),
+    );
   }
 
   Future<void> delete(String clubId, String id) {
