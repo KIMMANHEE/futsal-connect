@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -117,6 +118,13 @@ class ProfileScreen extends ConsumerWidget {
               ),
           ],
           const SizedBox(height: 24),
+          if (club != null) ...[
+            SecondaryButton(
+              label: '회원 등급 평가',
+              onPressed: () => context.push('/tiers'),
+            ),
+            const SizedBox(height: 8),
+          ],
           const SecondaryButton(label: '프로필 수정'),
           const SizedBox(height: 8),
           SecondaryButton(
