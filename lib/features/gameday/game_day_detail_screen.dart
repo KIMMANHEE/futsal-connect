@@ -214,10 +214,19 @@ class GameDayDetailScreen extends ConsumerWidget {
                   ),
               ],
               const SizedBox(height: 8),
+              // 경기 진행 · 순위 (팀 확정 후)
+              if (gd.status == GameDayStatus.playing ||
+                  gd.status == GameDayStatus.done) ...[
+                PrimaryButton(
+                  label: '경기 진행 · 순위',
+                  onPressed: () => context.push('/gameday/${gd.id}/play'),
+                ),
+                const SizedBox(height: 8),
+              ],
               // 팀 편성 드래프트 진입(투표 마감 후)
               if (gd.status != GameDayStatus.voting)
-                PrimaryButton(
-                  label: gd.draft == null ? '가위바위보 팀 편성 시작' : '팀 편성 이어보기',
+                SecondaryButton(
+                  label: gd.draft == null ? '가위바위보 팀 편성 시작' : '팀 편성 보기',
                   onPressed: () => context.push('/gameday/${gd.id}/draft'),
                 )
               else

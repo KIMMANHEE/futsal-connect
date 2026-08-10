@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/game_day_repository.dart';
+import '../../data/game_match_repository.dart';
 import '../../models/game_day.dart';
+import '../../models/game_match.dart';
 import '../club/club_providers.dart';
 
 /// 현재 동호회의 경기 세션 목록(최근순, 실시간).
@@ -17,6 +19,14 @@ final gameDayProvider =
   final club = ref.watch(currentClubProvider);
   if (club == null) return Stream.value(null);
   return ref.watch(gameDayRepositoryProvider).watchOne(club.id, id);
+});
+
+/// 특정 세션의 경기 목록(실시간).
+final gameMatchesProvider =
+    StreamProvider.family<List<GameMatch>, String>((ref, gdId) {
+  final club = ref.watch(currentClubProvider);
+  if (club == null) return Stream.value(const <GameMatch>[]);
+  return ref.watch(gameMatchRepositoryProvider).watch(club.id, gdId);
 });
 
 /// 가장 가까운 예정 세션(없으면 가장 최근). 대시보드용.
