@@ -14,6 +14,7 @@ import '../../models/user_profile.dart';
 import '../auth/auth_providers.dart';
 import '../club/club_providers.dart';
 import '../team/team_providers.dart';
+import '../tier/tier_badge.dart';
 import '../tier/tier_providers.dart';
 import 'game_day_providers.dart';
 
@@ -559,9 +560,15 @@ class _TeamPanel extends StatelessWidget {
                       fontWeight:
                           isCaptain ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 13)),
-              Text(avg != null ? '평균 ${avg.toStringAsFixed(1)}' : '평균 -',
-                  style:
-                      TextStyle(fontSize: 11, color: palette.textSecondary)),
+              const SizedBox(height: 2),
+              avg != null
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: TierBadge(level: avg.round()),
+                    )
+                  : Text('미평가',
+                      style: TextStyle(
+                          fontSize: 11, color: palette.textSecondary)),
             ],
           ),
         ),

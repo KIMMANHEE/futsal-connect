@@ -99,24 +99,8 @@ class ProfileScreen extends ConsumerWidget {
           if (club == null)
             Text('동호회에 참여하면 경기 통계가 표시됩니다.',
                 style: TextStyle(fontSize: 13, color: palette.textSecondary))
-          else ...[
+          else
             StatCard(value: '${stats.totalMatches}', label: '누적 경기'),
-            Row(
-              children: [
-                for (final t in TeamColorToken.values) ...[
-                  if (t != TeamColorToken.blue) const SizedBox(width: 12),
-                  Expanded(child: _WinTile(team: t, wins: stats.winsOf(t))),
-                ],
-              ],
-            ),
-            if (stats.draws > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('무승부 ${stats.draws}회',
-                    style: TextStyle(
-                        fontSize: 13, color: palette.textSecondary)),
-              ),
-          ],
           const SizedBox(height: 24),
           if (club != null) ...[
             SecondaryButton(
@@ -266,38 +250,3 @@ class _MiniStat extends StatelessWidget {
   }
 }
 
-/// 팀별 승수 타일.
-class _WinTile extends StatelessWidget {
-  const _WinTile({required this.team, required this.wins});
-
-  final TeamColorToken team;
-  final int wins;
-
-  static const _names = {
-    TeamColorToken.blue: 'Blue',
-    TeamColorToken.yellow: 'Yellow',
-    TeamColorToken.red: 'Red',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Theme.of(context).palette;
-    return LeftAccentContainer(
-      accent: AppColors.ofTeam(team),
-      background: palette.bgSecondary,
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      child: Column(
-        children: [
-          Text('$wins',
-              style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ofTeam(team))),
-          const SizedBox(height: 4),
-          Text('${_names[team]} 승',
-              style: TextStyle(fontSize: 12, color: palette.textSecondary)),
-        ],
-      ),
-    );
-  }
-}
