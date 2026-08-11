@@ -60,10 +60,22 @@ class ClubDetailScreen extends ConsumerWidget {
                     member: m,
                     isOwner: m.uid == club.ownerUid,
                     isMe: m.uid == myUid,
+                    isManager: m.uid == club.settlementManagerUid,
+                    canAppoint:
+                        myUid == club.ownerUid && m.uid != club.ownerUid,
+                    onToggleManager: () => _toggleManager(context, ref, club, m),
                   ),
               ],
             ),
           ),
+          if (myUid == club.ownerUid)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '정산 담당자는 회장과 함께 경기 종료 알림을 받고 구장비 금액·계좌를 설정할 수 있어요.',
+                style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              ),
+            ),
           const SizedBox(height: 16),
           SecondaryButton(
             label: '동호회 나가기',
@@ -103,6 +115,30 @@ class ClubDetailScreen extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('나가기 실패: $e')));
+      }
+    }
+  }
+
+  /// 정산 담당자 지정/해제(회장만).
+  Future<void> _toggleManager(
+      BuildContext context, WidgetRef ref, Club club, UserProfile m) async {
+    final isNow = club.settlementManagerUid == m.uid;
+    final name = m.name.isEmpty ? '이 회원' : m.name;
+    try {
+      await ref.read(clubRepositoryProvider).setSettlementManager(
+            clubId: club.id,
+            uid: isNow ? null : m.uid,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(isNow
+                ? '$name 님을 정산 담당자에서 해제했어요.'
+                : '$name 님을 정산 담당자로 지정했어요.')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('변경 실패: $e')));
       }
     }
   }
@@ -202,11 +238,17 @@ class _MemberTile extends ConsumerWidget {
     required this.member,
     required this.isOwner,
     required this.isMe,
+    this.isManager = false,
+    this.canAppoint = false,
+    this.onToggleManager,
   });
 
   final UserProfile member;
   final bool isOwner;
   final bool isMe;
+  final bool isManager;
+  final bool canAppoint;
+  final VoidCallback? onToggleManager;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -247,6 +289,10 @@ class _MemberTile extends ConsumerWidget {
                       const SizedBox(width: 6),
                       _Badge(label: '회장', color: AppColors.warning),
                     ],
+                    if (isManager) ...[
+                      const SizedBox(width: 6),
+                      _Badge(label: '정산', color: AppColors.success),
+                    ],
                   ],
                 ),
                 Row(
@@ -267,6 +313,15 @@ class _MemberTile extends ConsumerWidget {
               ],
             ),
           ),
+          if (canAppoint && onToggleManager != null)
+            TextButton(
+              onPressed: onToggleManager,
+              style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32)),
+              child: Text(isManager ? '담당 해제' : '정산 담당',
+                  style: const TextStyle(fontSize: 12)),
+            ),
         ],
       ),
     );

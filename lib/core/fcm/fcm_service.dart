@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/user_repository.dart';
+import '../../features/club/club_providers.dart';
+import '../router/app_router.dart';
 
 /// FCM 초기화: 알림 권한을 요청하고, 현재 사용자 문서에 토큰을 저장한다.
 ///
@@ -17,6 +21,7 @@ class FcmService {
   final Ref _ref;
   bool _refreshBound = false;
   bool _foregroundBound = false;
+  bool _tapBound = false;
 
   final _localNotifications = FlutterLocalNotificationsPlugin();
 
@@ -44,9 +49,41 @@ class FcmService {
           _ref.read(userRepositoryProvider).addFcmToken(uid, t);
         });
       }
+      await _bindTapHandlers();
     } catch (e) {
       // 권한 거부/미지원 등은 조용히 무시(앱 동작에는 영향 없음).
       debugPrint('FCM sync 실패: $e');
+    }
+  }
+
+  /// 알림 탭 → 해당 화면으로 이동하도록 핸들러를 바인딩한다(한 번만).
+  Future<void> _bindTapHandlers() async {
+    if (_tapBound) return;
+    _tapBound = true;
+    // 백그라운드에서 알림 탭으로 앱을 연 경우.
+    FirebaseMessaging.onMessageOpenedApp.listen((m) => _handleTap(m.data));
+    // 종료 상태에서 알림 탭으로 앱을 처음 연 경우(라우터가 준비된 뒤 이동).
+    final initial = await _messaging.getInitialMessage();
+    if (initial != null) {
+      Future.delayed(
+          const Duration(milliseconds: 600), () => _handleTap(initial.data));
+    }
+  }
+
+  /// 알림 data 페이로드를 보고 대상 화면으로 이동한다.
+  void _handleTap(Map<String, dynamic> data) {
+    final type = data['type'];
+    if (type != 'settlement_request' && type != 'settlement_due') return;
+    final clubId = data['clubId'] as String?;
+    final gameDayId = data['gameDayId'] as String?;
+    if (gameDayId == null) return;
+    try {
+      if (clubId != null) {
+        _ref.read(selectedClubIdProvider.notifier).state = clubId;
+      }
+      _ref.read(routerProvider).push('/gameday/$gameDayId/settle');
+    } catch (e) {
+      debugPrint('알림 이동 실패: $e');
     }
   }
 
@@ -60,7 +97,19 @@ class FcmService {
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: DarwinInitializationSettings(),
     );
-    await _localNotifications.initialize(initSettings);
+    await _localNotifications.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (resp) {
+        final payload = resp.payload;
+        if (payload == null || payload.isEmpty) return;
+        try {
+          final data = (jsonDecode(payload) as Map).cast<String, dynamic>();
+          _handleTap(data);
+        } catch (_) {
+          // 페이로드 파싱 실패는 무시.
+        }
+      },
+    );
 
     // Android 알림 채널 등록.
     await _localNotifications
@@ -75,6 +124,8 @@ class FcmService {
   void _showLocalNotification(RemoteMessage message) {
     final notification = message.notification;
     if (notification == null) return;
+    // 탭 시 이동을 위해 data 페이로드를 함께 싣는다.
+    final payload = message.data.isEmpty ? null : jsonEncode(message.data);
     _localNotifications.show(
       notification.hashCode,
       notification.title,
@@ -90,6 +141,7 @@ class FcmService {
         ),
         iOS: const DarwinNotificationDetails(),
       ),
+      payload: payload,
     );
   }
 }

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/game_day_repository.dart';
 import '../../data/game_match_repository.dart';
 import '../../models/draft.dart';
 import '../../models/game_day.dart';
@@ -130,6 +132,10 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
           final liveMatch = live.isEmpty ? null : live.last;
           final finished = matches.where((m) => !m.playing).toList();
 
+          // 경기 종료·정산 시작은 주장 또는 회장만.
+          final captainUids = gd.draft?.colors.values.toSet() ?? <String>{};
+          final canEnd = isOwner || (uid != null && captainUids.contains(uid));
+
           final repo = ref.read(gameMatchRepositoryProvider);
 
           return Column(
@@ -175,7 +181,7 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                       ),
 
                     // 새 경기 시작
-                    if (isOwner) ...[
+                    if (isOwner && gd.status != GameDayStatus.done) ...[
                       const SizedBox(height: 12),
                       PrimaryButton(
                         label: liveMatch != null ? '경기 종료 후 시작 가능' : '새 경기 시작',
@@ -183,6 +189,32 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                             ? null
                             : () => _showStartDialog(
                                 context, club.id, gd, colors, captainName),
+                      ),
+                    ],
+
+                    // 모든 경기 종료 → 정산 시작 (주장 또는 회장)
+                    if (gd.status == GameDayStatus.playing &&
+                        liveMatch == null &&
+                        finished.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      if (canEnd)
+                        SecondaryButton(
+                          label: '경기 종료 · 정산 시작',
+                          onPressed: () => _confirmEnd(context, club.id, gd),
+                        )
+                      else
+                        Text('모든 경기가 끝나면 주장 또는 회장이 정산을 시작합니다.',
+                            style: TextStyle(
+                                fontSize: 12, color: palette.textSecondary)),
+                    ],
+
+                    // 정산 단계: 구장비 정산 화면 진입.
+                    if (gd.status == GameDayStatus.done) ...[
+                      const SizedBox(height: 8),
+                      PrimaryButton(
+                        label: '구장비 정산 보기',
+                        onPressed: () =>
+                            context.push('/gameday/${gd.id}/settle'),
                       ),
                     ],
 
@@ -204,6 +236,36 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
         },
       ),
     );
+  }
+
+  /// 모든 경기 종료 → 세션을 정산 단계(done)로. 회장·담당자에게 알림이 간다.
+  Future<void> _confirmEnd(
+      BuildContext context, String clubId, GameDay gd) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('경기 종료 · 정산 시작'),
+        content: const Text(
+            '오늘 경기를 모두 종료하고 정산을 시작할까요?\n회장과 정산 담당자에게 알림이 전송됩니다.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('취소')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('종료')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref
+        .read(gameDayRepositoryProvider)
+        .updateStatus(clubId, gd.id, GameDayStatus.done);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('경기를 종료했어요. 정산 담당자에게 알림을 보냈습니다.')),
+      );
+    }
   }
 
   List<String> _teamColors(GameDay gd) {

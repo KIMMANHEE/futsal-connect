@@ -116,6 +116,25 @@ class GameDayRepository {
     );
   }
 
+  /// 구장비 정산 공지: 금액·계좌와 함께 참석자별 납부 금액([dues], uid→원)을
+  /// 저장하고 공지 시각을 남긴다. Cloud Function이 이를 감지해 참석자에게
+  /// 개인별 금액 푸시를 보낸다.
+  Future<void> publishSettlement(
+    String clubId,
+    String id,
+    FeeSettings fee,
+    Map<String, int> dues,
+  ) {
+    return _col(clubId).doc(id).set(
+      {
+        'fee': fee.toMap(),
+        'dues': dues,
+        'settlementPublishedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
   /// 한 사람의 납부 상태를 설정한다(대납이면 [paidByUid] 지정).
   Future<void> setPayment(String clubId, String id, String ref,
       {required bool paid, String? paidByUid}) {
