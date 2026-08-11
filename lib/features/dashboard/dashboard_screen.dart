@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
+import '../../models/game_day.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
 import '../gameday/game_day_providers.dart';
@@ -129,9 +130,12 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          // 다음 경기 배너: 경기 세션 > 등록 일정 순으로 표시.
-          if (currentGameDay != null)
+          // 다음 경기 배너: 아직 끝나지 않은 세션 > 등록 일정 순.
+          // (종료된 세션은 '다음 경기'로 잘못 보이지 않도록 배너에서 제외)
+          if (currentGameDay != null &&
+              currentGameDay.status != GameDayStatus.done)
             _NextMatchBanner(
+              label: currentGameDay.isUpcoming ? '다음 경기' : '진행 중인 경기',
               onTap: () => context.push('/gameday/${currentGameDay.id}'),
               headline: currentGameDay.dateTimeLabel,
               place: currentGameDay.place.isNotEmpty
@@ -175,11 +179,13 @@ class _NextMatchBanner extends StatelessWidget {
     required this.onTap,
     required this.headline,
     required this.place,
+    this.label = '다음 경기',
   });
 
   final VoidCallback onTap;
   final String headline;
   final String place;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -194,8 +200,8 @@ class _NextMatchBanner extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('다음 경기',
-                style: TextStyle(fontSize: 13, color: Colors.white70)),
+            Text(label,
+                style: const TextStyle(fontSize: 13, color: Colors.white70)),
             const SizedBox(height: 4),
             Text(headline,
                 style: const TextStyle(
