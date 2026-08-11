@@ -6,7 +6,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
-import '../../models/game_match.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
 import '../gameday/game_day_providers.dart';
@@ -24,13 +23,6 @@ class DashboardScreen extends ConsumerWidget {
     final currentGameDay = ref.watch(currentGameDayProvider);
     final nextSchedule = ref.watch(nextScheduleProvider);
     final latestNotice = ref.watch(latestAnnouncementProvider);
-    // 최근 경기: 현재 세션에서 종료된 마지막 경기.
-    final gdMatches = currentGameDay == null
-        ? const <GameMatch>[]
-        : (ref.watch(gameMatchesProvider(currentGameDay.id)).valueOrNull ??
-            const <GameMatch>[]);
-    final finishedMatches = gdMatches.where((m) => !m.playing).toList();
-    final latestMatch = finishedMatches.isEmpty ? null : finishedMatches.last;
 
     return Scaffold(
       appBar: GradientAppBar(
@@ -43,10 +35,6 @@ class DashboardScreen extends ConsumerWidget {
           HeaderIconButton(
             icon: '🗓️',
             onPressed: () => context.push('/schedules'),
-          ),
-          HeaderIconButton(
-            icon: '💰',
-            onPressed: () => context.push('/settlements'),
           ),
           HeaderIconButton(
             icon: themeMode == ThemeMode.dark ? '☀️' : '🌙',
@@ -175,26 +163,6 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          const SectionTitle('최근 경기'),
-          if (latestMatch == null)
-            AppCard(
-              onTap: () => context.go('/scoring'),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('아직 경기 결과가 없어요',
-                        style: TextStyle(
-                            fontSize: 14, color: palette.textSecondary)),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            )
-          else
-            _RecentMatchCard(
-              match: latestMatch,
-              onTap: () => context.go('/scoring'),
-            ),
         ],
       ),
     );
@@ -239,76 +207,6 @@ class _NextMatchBanner extends StatelessWidget {
               Text(place,
                   style: const TextStyle(fontSize: 13, color: Colors.white70)),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 대시보드 "최근 경기": 현재 세션의 마지막 종료 경기 결과 카드.
-class _RecentMatchCard extends StatelessWidget {
-  const _RecentMatchCard({required this.match, required this.onTap});
-
-  final GameMatch match;
-  final VoidCallback onTap;
-
-  static const _ko = {'blue': '블루', 'yellow': '옐로', 'red': '레드'};
-
-  static TeamColorToken _token(String c) => TeamColorToken.values
-      .firstWhere((t) => t.name == c, orElse: () => TeamColorToken.blue);
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Theme.of(context).palette;
-    final a = match.scoreA;
-    final b = match.scoreB;
-    final ca = AppColors.ofTeam(_token(match.teamA));
-    final cb = AppColors.ofTeam(_token(match.teamB));
-
-    String result;
-    Color resultColor;
-    if (a > b) {
-      result = '${_ko[match.teamA]} 승';
-      resultColor = ca;
-    } else if (a < b) {
-      result = '${_ko[match.teamB]} 승';
-      resultColor = cb;
-    } else {
-      result = '무승부';
-      resultColor = palette.textSecondary;
-    }
-
-    return GestureDetector(
-      onTap: onTap,
-      child: LeftAccentContainer(
-        accent: a == b ? palette.border : resultColor,
-        background: palette.bgSecondary,
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                      text: '${_ko[match.teamA]} $a',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: ca)),
-                  const TextSpan(
-                      text: '  :  ',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  TextSpan(
-                      text: '$b ${_ko[match.teamB]}',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: cb)),
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Text(result,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: resultColor)),
           ],
         ),
       ),

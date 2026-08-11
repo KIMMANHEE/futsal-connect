@@ -218,9 +218,12 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                       ),
                     ],
 
-                    // 경기 결과 (1경기부터 순서대로)
+                    // 경기 결과: 팀별 총 승점 요약 후 경기 리스트.
                     if (finished.isNotEmpty) ...[
                       const SectionTitle('경기 결과'),
+                      _PointsSummary(
+                          standings: standings, captainName: captainName),
+                      const SizedBox(height: 8),
                       for (var i = 0; i < finished.length; i++)
                         _MatchResultRow(
                           index: i + 1,
@@ -652,6 +655,43 @@ class _ScoreColumn extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// 팀별 총 승점 요약: "레드 8점 · 블루 6점 · 옐로 1점"(승점 높은 순).
+class _PointsSummary extends StatelessWidget {
+  const _PointsSummary({required this.standings, required this.captainName});
+
+  final List<TeamStanding> standings;
+  final String Function(String) captainName;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: palette.bgSecondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 6,
+        children: [
+          for (final s in standings)
+            Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: '${_ko(s.color)}${captainName(s.color)} ',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ofTeam(_token(s.color)))),
+              TextSpan(
+                  text: '${s.points}점',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ])),
+        ],
+      ),
     );
   }
 }

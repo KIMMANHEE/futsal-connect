@@ -314,6 +314,30 @@ class _PaymentTile extends StatelessWidget {
   final VoidCallback onUndo;
   final String Function(String) payerName;
 
+  /// 송금(토스)을 연 뒤, 권한이 있으면 납부 완료 표시 여부를 묻는다.
+  Future<void> _handleSend(BuildContext context) async {
+    onSend?.call();
+    if (!canManage) return; // 완료 기록 권한 없으면 송금만.
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('납부 완료 표시'),
+        content: Text(isMe
+            ? '송금 화면을 열었어요. 내 몫을 납부 완료로 표시할까요?'
+            : '대납 송금 화면을 열었어요. 이 사람을 납부 완료(대납)로 표시할까요?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('나중에')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('완료로 표시')),
+        ],
+      ),
+    );
+    if (ok == true) onMarkPaid(!isMe);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
@@ -367,18 +391,21 @@ class _PaymentTile extends StatelessWidget {
           else ...[
             if (onSend != null)
               FilledButton(
-                onPressed: onSend,
+                onPressed: () => _handleSend(context),
                 style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12)),
                 child: Text(isMe ? '송금' : '대납'),
               ),
-            const SizedBox(width: 6),
-            OutlinedButton(
-              onPressed: () => onMarkPaid(!isMe),
-              style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10)),
-              child: const Text('완료'),
-            ),
+            // 납부 기록(완료)은 회장·담당자 또는 본인만.
+            if (canManage) ...[
+              const SizedBox(width: 6),
+              OutlinedButton(
+                onPressed: () => onMarkPaid(!isMe),
+                style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10)),
+                child: const Text('완료'),
+              ),
+            ],
           ],
         ],
       ),
