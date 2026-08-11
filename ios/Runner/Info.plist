@@ -76,5 +76,25 @@
 	<!-- 프로필 사진 선택 시 사진 라이브러리 접근 사유. -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>프로필 사진을 선택하기 위해 사진 접근 권한이 필요합니다.</string>
+	<!-- QR 코드로 동호회에 가입할 때 카메라 접근 사유(mobile_scanner). 없으면 iOS에서 크래시. -->
+	<key>NSCameraUsageDescription</key>
+	<string>QR 코드로 동호회에 가입하기 위해 카메라 접근 권한이 필요합니다.</string>
+	<!--
+	  Google 로그인 콜백용 URL 스킴. Firebase iOS 앱 등록 후 받는
+	  GoogleService-Info.plist 안의 REVERSED_CLIENT_ID 값으로 아래 자리표시자를 교체할 것.
+	  (예: com.googleusercontent.apps.1234567890-abcdef) 값 반영 전엔 iOS 구글 로그인이
+	  인증 후 앱으로 복귀하지 못한다.
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>REVERSED_CLIENT_ID_여기에_붙여넣기</string>
+			</array>
+		</dict>
+	</array>
+	-->
 </dict>
 </plist>
