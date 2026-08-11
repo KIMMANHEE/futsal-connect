@@ -66,5 +66,15 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- 송금 딥링크(토스·카카오페이) 실행 여부 확인용 스킴 조회 목록. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>supertoss</string>
+		<string>kakaopay</string>
+		<string>kakaotalk</string>
+	</array>
+	<!-- 프로필 사진 선택 시 사진 라이브러리 접근 사유. -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>프로필 사진을 선택하기 위해 사진 접근 권한이 필요합니다.</string>
 </dict>
 </plist>
