@@ -117,4 +117,16 @@ class ClubRepository {
       SetOptions(merge: true),
     );
   }
+
+  /// 세션 생성 권한 부여/해제([grant]가 true면 추가, false면 제거).
+  Future<void> setSessionManager({
+    required String clubId,
+    required String uid,
+    required bool grant,
+  }) {
+    return _clubs.doc(clubId).update({
+      'sessionManagerUids':
+          grant ? FieldValue.arrayUnion([uid]) : FieldValue.arrayRemove([uid]),
+    });
+  }
 }

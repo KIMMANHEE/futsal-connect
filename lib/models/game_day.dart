@@ -41,6 +41,7 @@ class GameDay {
     required this.title,
     required this.dateTime,
     required this.place,
+    this.memo = '',
     required this.status,
     required this.attendance,
     this.teamCount,
@@ -58,6 +59,9 @@ class GameDay {
   final String title;
   final DateTime dateTime;
   final String place;
+
+  /// 세션 메모(선택).
+  final String memo;
   final GameDayStatus status;
 
   /// uid -> VoteChoice.name
@@ -162,6 +166,7 @@ class GameDay {
       title: (map['title'] as String?) ?? '정기 경기',
       dateTime: (map['dateTime'] as Timestamp?)?.toDate() ?? DateTime(2000),
       place: (map['place'] as String?) ?? '',
+      memo: (map['memo'] as String?) ?? '',
       status: GameDayStatus.parse(map['status'] as String?),
       attendance: attendance,
       teamCount: (map['teamCount'] as num?)?.toInt(),
