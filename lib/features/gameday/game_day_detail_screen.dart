@@ -92,6 +92,13 @@ class GameDayDetailScreen extends ConsumerWidget {
                             style: TextStyle(
                                 fontSize: 13, color: palette.textSecondary)),
                       ),
+                    if (gd.memo.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(gd.memo,
+                            style: TextStyle(
+                                fontSize: 13, color: palette.textPrimary)),
+                      ),
                   ],
                 ),
               ),

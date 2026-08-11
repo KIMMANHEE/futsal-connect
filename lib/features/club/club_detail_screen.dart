@@ -60,10 +60,15 @@ class ClubDetailScreen extends ConsumerWidget {
                     member: m,
                     isOwner: m.uid == club.ownerUid,
                     isMe: m.uid == myUid,
-                    isManager: m.uid == club.settlementManagerUid,
-                    canAppoint:
+                    isSettlementManager: m.uid == club.settlementManagerUid,
+                    isSessionManager:
+                        club.sessionManagerUids.contains(m.uid),
+                    canManage:
                         myUid == club.ownerUid && m.uid != club.ownerUid,
-                    onToggleManager: () => _toggleManager(context, ref, club, m),
+                    onToggleSettlement: () =>
+                        _toggleSettlement(context, ref, club, m),
+                    onToggleSession: () =>
+                        _toggleSession(context, ref, club, m),
                   ),
               ],
             ),
@@ -72,7 +77,9 @@ class ClubDetailScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '정산 담당자는 회장과 함께 경기 종료 알림을 받고 구장비 금액·계좌를 설정할 수 있어요.',
+                '회원 오른쪽 ⋮ 메뉴에서 권한을 줄 수 있어요.\n'
+                '· 정산 담당자: 경기 종료 알림을 받고 구장비 금액·계좌를 설정\n'
+                '· 세션 권한: 경기 세션을 만들 수 있음',
                 style: TextStyle(fontSize: 12, color: palette.textSecondary),
               ),
             ),
@@ -120,7 +127,7 @@ class ClubDetailScreen extends ConsumerWidget {
   }
 
   /// 정산 담당자 지정/해제(회장만).
-  Future<void> _toggleManager(
+  Future<void> _toggleSettlement(
       BuildContext context, WidgetRef ref, Club club, UserProfile m) async {
     final isNow = club.settlementManagerUid == m.uid;
     final name = m.name.isEmpty ? '이 회원' : m.name;
@@ -134,6 +141,31 @@ class ClubDetailScreen extends ConsumerWidget {
             content: Text(isNow
                 ? '$name 님을 정산 담당자에서 해제했어요.'
                 : '$name 님을 정산 담당자로 지정했어요.')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('변경 실패: $e')));
+      }
+    }
+  }
+
+  /// 세션 생성 권한 부여/해제(회장만).
+  Future<void> _toggleSession(
+      BuildContext context, WidgetRef ref, Club club, UserProfile m) async {
+    final isNow = club.sessionManagerUids.contains(m.uid);
+    final name = m.name.isEmpty ? '이 회원' : m.name;
+    try {
+      await ref.read(clubRepositoryProvider).setSessionManager(
+            clubId: club.id,
+            uid: m.uid,
+            grant: !isNow,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(isNow
+                ? '$name 님의 세션 생성 권한을 해제했어요.'
+                : '$name 님에게 세션 생성 권한을 부여했어요.')));
       }
     } catch (e) {
       if (context.mounted) {
@@ -238,17 +270,21 @@ class _MemberTile extends ConsumerWidget {
     required this.member,
     required this.isOwner,
     required this.isMe,
-    this.isManager = false,
-    this.canAppoint = false,
-    this.onToggleManager,
+    this.isSettlementManager = false,
+    this.isSessionManager = false,
+    this.canManage = false,
+    this.onToggleSettlement,
+    this.onToggleSession,
   });
 
   final UserProfile member;
   final bool isOwner;
   final bool isMe;
-  final bool isManager;
-  final bool canAppoint;
-  final VoidCallback? onToggleManager;
+  final bool isSettlementManager;
+  final bool isSessionManager;
+  final bool canManage;
+  final VoidCallback? onToggleSettlement;
+  final VoidCallback? onToggleSession;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -289,9 +325,13 @@ class _MemberTile extends ConsumerWidget {
                       const SizedBox(width: 6),
                       _Badge(label: '회장', color: AppColors.warning),
                     ],
-                    if (isManager) ...[
+                    if (isSettlementManager) ...[
                       const SizedBox(width: 6),
                       _Badge(label: '정산', color: AppColors.success),
+                    ],
+                    if (isSessionManager) ...[
+                      const SizedBox(width: 6),
+                      _Badge(label: '세션', color: AppColors.accent),
                     ],
                   ],
                 ),
@@ -313,14 +353,25 @@ class _MemberTile extends ConsumerWidget {
               ],
             ),
           ),
-          if (canAppoint && onToggleManager != null)
-            TextButton(
-              onPressed: onToggleManager,
-              style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 32)),
-              child: Text(isManager ? '담당 해제' : '정산 담당',
-                  style: const TextStyle(fontSize: 12)),
+          if (canManage)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, size: 20),
+              onSelected: (v) {
+                if (v == 'settlement') onToggleSettlement?.call();
+                if (v == 'session') onToggleSession?.call();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'settlement',
+                  child: Text(
+                      isSettlementManager ? '정산 담당 해제' : '정산 담당 지정'),
+                ),
+                PopupMenuItem(
+                  value: 'session',
+                  child: Text(
+                      isSessionManager ? '세션 권한 해제' : '세션 권한 부여'),
+                ),
+              ],
             ),
         ],
       ),

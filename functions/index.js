@@ -206,29 +206,3 @@ exports.onNewGameDay = onDocumentCreated(
   }
 );
 
-exports.onNewSchedule = onDocumentCreated(
-  "clubs/{clubId}/schedules/{scheduleId}",
-  async (event) => {
-    const data = event.data && event.data.data();
-    if (!data) return;
-    const dt = data.dateTime && data.dateTime.toDate
-      ? data.dateTime.toDate()
-      : null;
-    // 함수 런타임은 UTC이므로 한국 시간(Asia/Seoul)으로 표기한다.
-    const when = dt
-      ? dt.toLocaleString("ko-KR", {
-          timeZone: "Asia/Seoul",
-          month: "numeric",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })
-      : "";
-    await notifyClub(event.params.clubId, data.createdBy, {
-      title: "🗓️ 새 경기 일정",
-      body: [when, data.place].filter(Boolean).join(" · ") ||
-        data.title || "새 경기 일정이 등록됐어요",
-    });
-  }
-);

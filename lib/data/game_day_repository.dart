@@ -25,6 +25,7 @@ class GameDayRepository {
     required String title,
     required DateTime dateTime,
     required String place,
+    String memo = '',
     required String createdBy,
     required String createdByName,
   }) async {
@@ -32,6 +33,7 @@ class GameDayRepository {
       'title': title.trim(),
       'dateTime': Timestamp.fromDate(dateTime),
       'place': place.trim(),
+      'memo': memo.trim(),
       'status': GameDayStatus.voting.name,
       'attendance': <String, String>{},
       'createdBy': createdBy,

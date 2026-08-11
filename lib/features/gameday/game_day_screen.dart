@@ -48,13 +48,15 @@ class GameDayScreen extends ConsumerWidget {
 
     final uid = ref.watch(authStateProvider).valueOrNull?.uid;
     final isOwner = uid != null && uid == club.ownerUid;
+    // 세션 생성 권한: 회장 또는 회장이 권한을 부여한 멤버.
+    final canManage = club.canManageSessions(uid);
     final listAsync = ref.watch(clubGameDaysProvider);
 
     return Scaffold(
       appBar: GradientAppBar(
         title: '경기 세션',
         actions: [
-          if (isOwner)
+          if (canManage)
             HeaderIconButton(
               icon: '➕',
               onPressed: () => _showCreateDialog(context, ref, club.id),
@@ -85,11 +87,11 @@ class GameDayScreen extends ConsumerWidget {
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
-                    Text(isOwner ? '이번 주 경기 세션을 만들어보세요.' : '회장님이 세션을 만들면 여기서 출석 투표를 해요.',
+                    Text(canManage ? '이번 주 경기 세션을 만들어보세요.' : '세션이 만들어지면 여기서 출석 투표를 해요.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 13, color: palette.textSecondary)),
-                    if (isOwner) ...[
+                    if (canManage) ...[
                       const SizedBox(height: 16),
                       PrimaryButton(
                         label: '세션 만들기',
@@ -110,7 +112,7 @@ class GameDayScreen extends ConsumerWidget {
                 _GameDayCard(
                   gameDay: g,
                   myUid: uid,
-                  canDelete: isOwner,
+                  canDelete: isOwner || g.createdBy == uid,
                   onTap: () => context.push('/gameday/${g.id}'),
                   onDelete: () => ref
                       .read(gameDayRepositoryProvider)
@@ -127,6 +129,7 @@ class GameDayScreen extends ConsumerWidget {
       BuildContext context, WidgetRef ref, String clubId) async {
     final title = TextEditingController(text: '정기 경기');
     final place = TextEditingController();
+    final memo = TextEditingController();
     final now = DateTime.now();
     DateTime picked = DateTime(now.year, now.month, now.day, 21, 0);
 
@@ -193,6 +196,13 @@ class GameDayScreen extends ConsumerWidget {
                   decoration: const InputDecoration(
                       labelText: '장소', hintText: '예: 강남 풋살장 A코트'),
                 ),
+                TextField(
+                  controller: memo,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                      labelText: '메모(선택)', alignLabelWithHint: true),
+                ),
               ],
             ),
           ),
@@ -221,6 +231,7 @@ class GameDayScreen extends ConsumerWidget {
             title: title.text,
             dateTime: picked,
             place: place.text,
+            memo: memo.text,
             createdBy: user.uid,
             createdByName: name,
           );

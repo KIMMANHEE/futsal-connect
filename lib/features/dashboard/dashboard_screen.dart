@@ -10,7 +10,6 @@ import '../../models/game_day.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
 import '../gameday/game_day_providers.dart';
-import '../schedule/schedule_providers.dart';
 
 /// 메인 대시보드 (프로토타입 `main-screen`) — 탭1 Home.
 class DashboardScreen extends ConsumerWidget {
@@ -22,7 +21,6 @@ class DashboardScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final club = ref.watch(currentClubProvider);
     final currentGameDay = ref.watch(currentGameDayProvider);
-    final nextSchedule = ref.watch(nextScheduleProvider);
     final latestNotice = ref.watch(latestAnnouncementProvider);
 
     return Scaffold(
@@ -32,10 +30,6 @@ class DashboardScreen extends ConsumerWidget {
           HeaderIconButton(
             icon: '🏟️',
             onPressed: () => context.push('/clubs'),
-          ),
-          HeaderIconButton(
-            icon: '🗓️',
-            onPressed: () => context.push('/schedules'),
           ),
           HeaderIconButton(
             icon: themeMode == ThemeMode.dark ? '☀️' : '🌙',
@@ -130,7 +124,7 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          // 다음 경기 배너: 아직 끝나지 않은 세션 > 등록 일정 순.
+          // 다음 경기 배너: 아직 끝나지 않은 세션만 표시.
           // (종료된 세션은 '다음 경기'로 잘못 보이지 않도록 배너에서 제외)
           if (currentGameDay != null &&
               currentGameDay.status != GameDayStatus.done)
@@ -141,12 +135,6 @@ class DashboardScreen extends ConsumerWidget {
               place: currentGameDay.place.isNotEmpty
                   ? '${currentGameDay.place} · 참석 ${currentGameDay.joinCount}명'
                   : '참석 ${currentGameDay.joinCount}명 · ${currentGameDay.status.label}',
-            )
-          else if (nextSchedule != null)
-            _NextMatchBanner(
-              onTap: () => context.push('/schedules'),
-              headline: nextSchedule.dateTimeLabel,
-              place: nextSchedule.place,
             ),
           // 월 회비 진입
           if (club != null)
