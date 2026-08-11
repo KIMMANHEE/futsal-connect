@@ -22,7 +22,6 @@ import '../../features/profile/profile_screen.dart';
 import '../../features/gameday/score_tab_screen.dart';
 import '../../features/schedule/schedule_screen.dart';
 import '../../features/settlement/game_settlement_screen.dart';
-import '../../features/settlement/settlement_screen.dart';
 import '../../features/team/rps_screen.dart';
 import '../../features/tier/tier_rating_screen.dart';
 import 'go_router_refresh_stream.dart';
@@ -81,8 +80,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/announcements',
           builder: (_, __) => const AnnouncementScreen()),
-      GoRoute(
-          path: '/settlements', builder: (_, __) => const SettlementScreen()),
       GoRoute(
           path: '/schedules', builder: (_, __) => const ScheduleScreen()),
       GoRoute(

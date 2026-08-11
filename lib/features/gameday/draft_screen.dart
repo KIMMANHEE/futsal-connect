@@ -429,9 +429,11 @@ class _DraftView extends StatelessWidget {
             token: TeamColorToken.values.firstWhere(
                 (t) => t.name == entry.key,
                 orElse: () => TeamColorToken.blue),
-            captainName: refName(entry.value),
-            memberNames:
-                (draft.teams[entry.key] ?? const []).map(refName).toList(),
+            captainRef: entry.value,
+            memberRefs: draft.teams[entry.key] ?? const [],
+            refName: refName,
+            photoOf: photoOf,
+            avgTiers: avgTiers,
           ),
 
         const SizedBox(height: 8),
@@ -473,13 +475,19 @@ class _DraftView extends StatelessWidget {
 class _TeamPanel extends StatelessWidget {
   const _TeamPanel({
     required this.token,
-    required this.captainName,
-    required this.memberNames,
+    required this.captainRef,
+    required this.memberRefs,
+    required this.refName,
+    required this.photoOf,
+    required this.avgTiers,
   });
 
   final TeamColorToken token;
-  final String captainName;
-  final List<String> memberNames;
+  final String captainRef;
+  final List<String> memberRefs;
+  final String Function(String) refName;
+  final String? Function(String) photoOf;
+  final Map<String, double> avgTiers;
 
   @override
   Widget build(BuildContext context) {
@@ -499,21 +507,65 @@ class _TeamPanel extends StatelessWidget {
                       fontSize: 15,
                       color: color)),
               const Spacer(),
-              Text('${memberNames.length + 1}명',
+              Text('${memberRefs.length + 1}명',
                   style:
                       TextStyle(fontSize: 12, color: palette.textSecondary)),
             ],
           ),
-          const SizedBox(height: 4),
-          Text('👑 $captainName (주장)',
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          for (final n in memberNames)
+          const SizedBox(height: 8),
+          // 주장(전체 폭, 강조).
+          _personCell(context, captainRef, isCaptain: true),
+          // 팀원(2열).
+          for (var i = 0; i < memberRefs.length; i += 2)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text('• $n'),
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _personCell(context, memberRefs[i])),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: i + 1 < memberRefs.length
+                        ? _personCell(context, memberRefs[i + 1])
+                        : const SizedBox(),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
+    );
+  }
+
+  /// 한 사람 셀: 프로필 사진 + 이름 + 평균등급.
+  Widget _personCell(BuildContext context, String ref,
+      {bool isCaptain = false}) {
+    final palette = Theme.of(context).palette;
+    final name = refName(ref);
+    final avg = avgTiers[ref];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        AppAvatar(label: _initials(name), size: 32, imageUrl: photoOf(ref)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(isCaptain ? '👑 $name' : name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight:
+                          isCaptain ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: 13)),
+              Text(avg != null ? '평균 ${avg.toStringAsFixed(1)}' : '평균 -',
+                  style:
+                      TextStyle(fontSize: 11, color: palette.textSecondary)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
