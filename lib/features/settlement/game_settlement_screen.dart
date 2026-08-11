@@ -122,13 +122,7 @@ class GameSettlementScreen extends ConsumerWidget {
                     isMe: row.ref == uid,
                     canManage: canSettle || row.ref == uid,
                     account: fee.account,
-                    onSend: fee.account.isNotEmpty && row.amount > 0
-                        ? () => PaymentLauncher.sendViaToss(context,
-                            bank: fee.account.bank,
-                            number: fee.account.number,
-                            amount: row.amount,
-                            holder: fee.account.holder)
-                        : null,
+                    canSend: fee.account.isNotEmpty && row.amount > 0,
                     onMarkPaid: (byMe) => repo.setPayment(club.id, gd.id, row.ref,
                         paid: true,
                         paidByUid: byMe && uid != row.ref ? uid : null),
@@ -297,7 +291,7 @@ class _PaymentTile extends StatelessWidget {
     required this.isMe,
     required this.canManage,
     required this.account,
-    required this.onSend,
+    required this.canSend,
     required this.onMarkPaid,
     required this.onUndo,
     required this.payerName,
@@ -309,22 +303,29 @@ class _PaymentTile extends StatelessWidget {
   final bool isMe;
   final bool canManage;
   final Account account;
-  final VoidCallback? onSend;
+  final bool canSend;
   final void Function(bool byMe) onMarkPaid;
   final VoidCallback onUndo;
   final String Function(String) payerName;
 
-  /// 송금(토스)을 연 뒤, 권한이 있으면 납부 완료 표시 여부를 묻는다.
+  /// 송금 방법 선택(토스/카카오페이/복사) 후, 권한이 있으면 완료 표시를 묻는다.
   Future<void> _handleSend(BuildContext context) async {
-    onSend?.call();
-    if (!canManage) return; // 완료 기록 권한 없으면 송금만.
+    final acted = await PaymentLauncher.showSendSheet(
+      context,
+      bank: account.bank,
+      number: account.number,
+      amount: amount,
+      holder: account.holder,
+    );
+    if (!acted || !canManage) return; // 아무것도 안 골랐거나 완료 기록 권한 없으면 종료.
+    if (!context.mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('납부 완료 표시'),
         content: Text(isMe
-            ? '송금 화면을 열었어요. 내 몫을 납부 완료로 표시할까요?'
-            : '대납 송금 화면을 열었어요. 이 사람을 납부 완료(대납)로 표시할까요?'),
+            ? '송금을 진행했다면 내 몫을 납부 완료로 표시할까요?'
+            : '대납을 진행했다면 이 사람을 납부 완료(대납)로 표시할까요?'),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -389,7 +390,7 @@ class _PaymentTile extends StatelessWidget {
               ],
             )
           else ...[
-            if (onSend != null)
+            if (canSend)
               FilledButton(
                 onPressed: () => _handleSend(context),
                 style: FilledButton.styleFrom(
