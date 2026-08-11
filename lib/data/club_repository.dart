@@ -106,4 +106,15 @@ class ClubRepository {
       'memberUids': FieldValue.arrayRemove([uid]),
     });
   }
+
+  /// 정산 담당자 지정(해제하려면 [uid]에 null 전달).
+  Future<void> setSettlementManager({
+    required String clubId,
+    required String? uid,
+  }) {
+    return _clubs.doc(clubId).set(
+      {'settlementManagerUid': uid},
+      SetOptions(merge: true),
+    );
+  }
 }

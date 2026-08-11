@@ -4,7 +4,10 @@
  * 동호회에 새 공지/투표가 생성되면 그 동호회 멤버들의 기기로 FCM 푸시를 보낸다.
  * 작성자 본인은 제외한다.
  */
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const {
+  onDocumentCreated,
+  onDocumentUpdated,
+} = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -65,6 +68,93 @@ async function notifyClub(clubId, excludeUid, notification) {
     );
   }
 }
+
+/** 특정 사용자들의 FCM 토큰을 모은다(중복 제거). */
+async function tokensForUsers(uids) {
+  const tokens = [];
+  for (const uid of uids) {
+    if (!uid) continue;
+    const userSnap = await db.doc(`users/${uid}`).get();
+    tokens.push(...(userSnap.get("fcmTokens") || []));
+  }
+  return [...new Set(tokens)];
+}
+
+/** 특정 사용자들에게 알림(+data 페이로드)을 보낸다. */
+async function notifyUsers(uids, notification, data) {
+  const tokens = await tokensForUsers(uids);
+  if (tokens.length === 0) return;
+  await getMessaging().sendEachForMulticast({
+    tokens,
+    notification,
+    data: data || {},
+    android: { priority: "high" },
+  });
+}
+
+/**
+ * 경기 세션 정산 알림.
+ * - 상태가 done으로 바뀌면: 회장 + 정산 담당자에게 "정산해주세요".
+ * - 정산이 공지되면(settlementPublishedAt 갱신): 참석 회원에게 개인별 금액 안내.
+ */
+exports.onGameDaySettlement = onDocumentUpdated(
+  "clubs/{clubId}/gamedays/{gameDayId}",
+  async (event) => {
+    const before = (event.data.before && event.data.before.data()) || {};
+    const after = (event.data.after && event.data.after.data()) || {};
+    const { clubId, gameDayId } = event.params;
+    const title = after.title || "정기 경기";
+
+    // 1) 경기 종료 → 회장·정산 담당자에게 알림.
+    if (before.status !== "done" && after.status === "done") {
+      const clubSnap = await db.doc(`clubs/${clubId}`).get();
+      const recipients = [
+        clubSnap.get("ownerUid"),
+        clubSnap.get("settlementManagerUid"),
+      ].filter(Boolean);
+      await notifyUsers(
+        recipients,
+        {
+          title: "💰 경기 종료 · 정산해주세요",
+          body: `${title} 구장비 금액과 계좌를 설정해주세요.`,
+        },
+        { type: "settlement_request", clubId, gameDayId }
+      );
+    }
+
+    // 2) 정산 공지 → 참석 회원에게 개인별 금액 안내.
+    const beforePub = before.settlementPublishedAt;
+    const afterPub = after.settlementPublishedAt;
+    const newlyPublished =
+      afterPub &&
+      afterPub.toMillis &&
+      (!beforePub ||
+        !beforePub.toMillis ||
+        afterPub.toMillis() !== beforePub.toMillis());
+    if (newlyPublished) {
+      const dues = after.dues || {};
+      const account = (after.fee && after.fee.account) || {};
+      const accountStr = [account.bank, account.number]
+        .filter(Boolean)
+        .join(" ");
+      await Promise.all(
+        Object.keys(dues).map((uid) => {
+          const won = Number(dues[uid]).toLocaleString("ko-KR");
+          return notifyUsers(
+            [uid],
+            {
+              title: "💳 구장비 정산 안내",
+              body:
+                `${title} · ${won}원` +
+                (accountStr ? ` · ${accountStr}` : ""),
+            },
+            { type: "settlement_due", clubId, gameDayId }
+          );
+        })
+      );
+    }
+  }
+);
 
 exports.onNewAnnouncement = onDocumentCreated(
   "clubs/{clubId}/announcements/{announcementId}",

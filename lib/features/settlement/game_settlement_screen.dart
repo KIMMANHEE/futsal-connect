@@ -33,7 +33,8 @@ class GameSettlementScreen extends ConsumerWidget {
         ref.watch(clubMembersProvider).valueOrNull ?? const <UserProfile>[];
     final membersById = {for (final m in members) m.uid: m};
     final uid = ref.watch(authStateProvider).valueOrNull?.uid;
-    final isOwner = club != null && uid != null && uid == club.ownerUid;
+    // 정산 금액·계좌 설정 권한: 회장 또는 지정 담당자.
+    final canSettle = club != null && club.canSettle(uid);
 
     return Scaffold(
       appBar: const GradientAppBar(title: '구장비 정산'),
@@ -96,9 +97,10 @@ class GameSettlementScreen extends ConsumerWidget {
               // 계좌 + 순위별 금액
               _FeeCard(
                 fee: fee,
-                isOwner: isOwner,
-                onEdit: () =>
-                    _showFeeDialog(context, repo, club.id, gd, colors.length),
+                canManage: canSettle,
+                onEdit: () => _showFeeDialog(
+                    context, repo, club.id, gd, colors.length, rows,
+                    club.memberUids.toSet()),
                 onCopy: () => PaymentLauncher.copyAccount(context,
                     bank: fee.account.bank,
                     number: fee.account.number,
@@ -118,7 +120,7 @@ class GameSettlementScreen extends ConsumerWidget {
                     amount: row.amount,
                     payment: gd.payments[row.ref],
                     isMe: row.ref == uid,
-                    canManage: isOwner || row.ref == uid,
+                    canManage: canSettle || row.ref == uid,
                     account: fee.account,
                     onSend: fee.account.isNotEmpty && row.amount > 0
                         ? () => PaymentLauncher.sendViaToss(context,
@@ -142,8 +144,14 @@ class GameSettlementScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showFeeDialog(BuildContext context, GameDayRepository repo,
-      String clubId, GameDay gd, int teamCount) async {
+  Future<void> _showFeeDialog(
+      BuildContext context,
+      GameDayRepository repo,
+      String clubId,
+      GameDay gd,
+      int teamCount,
+      List<_Row> rows,
+      Set<String> memberUids) async {
     final fee = gd.fee ?? FeeSettings.empty;
     final amountCtrls = {
       for (var r = 1; r <= teamCount; r++)
@@ -199,17 +207,21 @@ class GameSettlementScreen extends ConsumerWidget {
       final v = int.tryParse(c.text.trim());
       if (v != null && v > 0) amounts[rank] = v;
     });
-    await repo.setFee(
-      clubId,
-      gd.id,
-      FeeSettings(
-        amounts: amounts,
-        account: Account(
-            bank: bank.text.trim(),
-            number: number.text.trim(),
-            holder: holder.text.trim()),
-      ),
+    final newFee = FeeSettings(
+      amounts: amounts,
+      account: Account(
+          bank: bank.text.trim(),
+          number: number.text.trim(),
+          holder: holder.text.trim()),
     );
+    // 참석 회원별 납부 금액(용병 제외) — 정산 공지 푸시에 사용.
+    final dues = <String, int>{};
+    for (final r in rows) {
+      if (!memberUids.contains(r.ref)) continue; // 용병은 알림 대상 아님
+      final amount = newFee.amountForRank(r.rank);
+      if (amount > 0) dues[r.ref] = amount;
+    }
+    await repo.publishSettlement(clubId, gd.id, newFee, dues);
   }
 }
 
@@ -228,13 +240,13 @@ class _Row {
 class _FeeCard extends StatelessWidget {
   const _FeeCard({
     required this.fee,
-    required this.isOwner,
+    required this.canManage,
     required this.onEdit,
     required this.onCopy,
   });
 
   final FeeSettings fee;
-  final bool isOwner;
+  final bool canManage;
   final VoidCallback onEdit;
   final VoidCallback onCopy;
 
@@ -254,7 +266,7 @@ class _FeeCard extends StatelessWidget {
                 child: Text('받는 계좌',
                     style: TextStyle(fontWeight: FontWeight.w700)),
               ),
-              if (isOwner)
+              if (canManage)
                 TextButton(onPressed: onEdit, child: const Text('설정')),
             ],
           ),
@@ -269,7 +281,7 @@ class _FeeCard extends StatelessWidget {
               label: const Text('계좌 복사'),
             ),
           ] else
-            Text(isOwner ? '설정을 눌러 계좌와 순위별 금액을 입력하세요.' : '아직 계좌가 설정되지 않았어요.',
+            Text(canManage ? '설정을 눌러 계좌와 순위별 금액을 입력하세요.' : '아직 계좌가 설정되지 않았어요.',
                 style: TextStyle(fontSize: 13, color: palette.textSecondary)),
         ],
       ),

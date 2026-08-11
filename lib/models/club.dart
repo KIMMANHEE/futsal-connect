@@ -8,6 +8,7 @@ class Club {
     required this.ownerUid,
     required this.inviteCode,
     required this.memberUids,
+    this.settlementManagerUid,
     this.createdAt,
   });
 
@@ -16,9 +17,17 @@ class Club {
   final String ownerUid;
   final String inviteCode;
   final List<String> memberUids;
+
+  /// 회장이 지정한 정산 담당자(없으면 null). 회장과 함께 종료 알림을 받고
+  /// 구장비 금액·계좌를 설정할 수 있다.
+  final String? settlementManagerUid;
   final DateTime? createdAt;
 
   int get memberCount => memberUids.length;
+
+  /// 정산(금액·계좌 설정) 권한이 있는 사람인지: 회장 또는 지정 담당자.
+  bool canSettle(String? uid) =>
+      uid != null && (uid == ownerUid || uid == settlementManagerUid);
 
   /// Firestore 문서(id + data)에서 복원.
   factory Club.fromDoc(String id, Map<String, dynamic> map) {
@@ -29,6 +38,7 @@ class Club {
       inviteCode: (map['inviteCode'] as String?) ?? '',
       memberUids:
           (map['memberUids'] as List?)?.whereType<String>().toList() ?? const [],
+      settlementManagerUid: (map['settlementManagerUid'] as String?),
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
     );
   }
