@@ -6,12 +6,11 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/widgets.dart';
-import '../../models/match_record.dart';
+import '../../models/game_match.dart';
 import '../announcement/announcement_providers.dart';
 import '../club/club_providers.dart';
 import '../gameday/game_day_providers.dart';
 import '../schedule/schedule_providers.dart';
-import '../scoring/scoring_providers.dart';
 
 /// 메인 대시보드 (프로토타입 `main-screen`) — 탭1 Home.
 class DashboardScreen extends ConsumerWidget {
@@ -25,8 +24,13 @@ class DashboardScreen extends ConsumerWidget {
     final currentGameDay = ref.watch(currentGameDayProvider);
     final nextSchedule = ref.watch(nextScheduleProvider);
     final latestNotice = ref.watch(latestAnnouncementProvider);
-    final matches = ref.watch(clubMatchesProvider).valueOrNull ?? const [];
-    final latestMatch = matches.isEmpty ? null : matches.first;
+    // 최근 경기: 현재 세션에서 종료된 마지막 경기.
+    final gdMatches = currentGameDay == null
+        ? const <GameMatch>[]
+        : (ref.watch(gameMatchesProvider(currentGameDay.id)).valueOrNull ??
+            const <GameMatch>[]);
+    final finishedMatches = gdMatches.where((m) => !m.playing).toList();
+    final latestMatch = finishedMatches.isEmpty ? null : finishedMatches.last;
 
     return Scaffold(
       appBar: GradientAppBar(
@@ -178,7 +182,7 @@ class DashboardScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('아직 경기 기록이 없어요',
+                    child: Text('아직 경기 결과가 없어요',
                         style: TextStyle(
                             fontSize: 14, color: palette.textSecondary)),
                   ),
@@ -187,7 +191,10 @@ class DashboardScreen extends ConsumerWidget {
               ),
             )
           else
-            _RecentMatchCard(match: latestMatch),
+            _RecentMatchCard(
+              match: latestMatch,
+              onTap: () => context.go('/scoring'),
+            ),
         ],
       ),
     );
@@ -239,37 +246,71 @@ class _NextMatchBanner extends StatelessWidget {
   }
 }
 
+/// 대시보드 "최근 경기": 현재 세션의 마지막 종료 경기 결과 카드.
 class _RecentMatchCard extends StatelessWidget {
-  const _RecentMatchCard({required this.match});
+  const _RecentMatchCard({required this.match, required this.onTap});
 
-  final MatchRecord match;
+  final GameMatch match;
+  final VoidCallback onTap;
+
+  static const _ko = {'blue': '블루', 'yellow': '옐로', 'red': '레드'};
+
+  static TeamColorToken _token(String c) => TeamColorToken.values
+      .firstWhere((t) => t.name == c, orElse: () => TeamColorToken.blue);
 
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
-    final w = match.winner;
-    const names = {
-      TeamColorToken.blue: 'Blue',
-      TeamColorToken.yellow: 'Yellow',
-      TeamColorToken.red: 'Red',
-    };
-    return LeftAccentContainer(
-      accent: w == null ? palette.border : AppColors.ofTeam(w),
-      background: palette.bgSecondary,
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-                'Blue ${match.blue} · Yellow ${match.yellow} · Red ${match.red}',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          Text(w == null ? '무승부' : '${names[w]} 승',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: w == null ? palette.textSecondary : AppColors.ofTeam(w))),
-        ],
+    final a = match.scoreA;
+    final b = match.scoreB;
+    final ca = AppColors.ofTeam(_token(match.teamA));
+    final cb = AppColors.ofTeam(_token(match.teamB));
+
+    String result;
+    Color resultColor;
+    if (a > b) {
+      result = '${_ko[match.teamA]} 승';
+      resultColor = ca;
+    } else if (a < b) {
+      result = '${_ko[match.teamB]} 승';
+      resultColor = cb;
+    } else {
+      result = '무승부';
+      resultColor = palette.textSecondary;
+    }
+
+    return GestureDetector(
+      onTap: onTap,
+      child: LeftAccentContainer(
+        accent: a == b ? palette.border : resultColor,
+        background: palette.bgSecondary,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                      text: '${_ko[match.teamA]} $a',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: ca)),
+                  const TextSpan(
+                      text: '  :  ',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  TextSpan(
+                      text: '$b ${_ko[match.teamB]}',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: cb)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(result,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: resultColor)),
+          ],
+        ),
       ),
     );
   }
