@@ -19,8 +19,8 @@ import '../../features/gameday/game_day_screen.dart';
 import '../../features/gameday/match_board_screen.dart';
 import '../../features/gameday/teams_tab_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/gameday/score_tab_screen.dart';
 import '../../features/schedule/schedule_screen.dart';
-import '../../features/scoring/scoring_screen.dart';
 import '../../features/settlement/game_settlement_screen.dart';
 import '../../features/settlement/settlement_screen.dart';
 import '../../features/team/rps_screen.dart';
@@ -123,7 +123,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-                path: '/scoring', builder: (_, __) => const ScoringScreen()),
+                path: '/scoring', builder: (_, __) => const ScoreTabScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/chat', builder: (_, __) => const ChatScreen()),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -122,8 +123,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
             onPick: (playerRef) =>
                 _repo.saveDraft(gd.clubId, gd.id, draft.pick(playerRef)),
             onSkip: () => _repo.saveDraft(gd.clubId, gd.id, draft.skip()),
-            onFinish: () => _repo.updateStatus(
-                gd.clubId, gd.id, GameDayStatus.playing),
+            onFinish: () => _finishDraft(gd),
             onReset: () => _confirmReset(gd),
           );
         },
@@ -173,6 +173,12 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
       round: 1,
     );
     await _repo.saveDraft(gd.clubId, gd.id, draft);
+  }
+
+  /// 팀 확정 → 세션을 경기중 상태로 바꾸고 Score(경기 진행) 탭으로 이동.
+  Future<void> _finishDraft(GameDay gd) async {
+    await _repo.updateStatus(gd.clubId, gd.id, GameDayStatus.playing);
+    if (mounted) context.go('/scoring');
   }
 
   Future<void> _drawRps(GameDay gd, Draft draft) async {

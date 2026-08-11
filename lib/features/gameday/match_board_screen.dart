@@ -143,10 +143,17 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    // 순위표
-                    const SectionTitle('순위 (승점)', topMargin: 0),
-                    _StandingsTable(
-                        standings: standings, captainName: captainName),
+                    // 순위·승점표 (팀 × 매 경기 득점 매트릭스 + 승점)
+                    const SectionTitle('순위 · 승점표', topMargin: 0),
+                    if (finished.isEmpty)
+                      Text('경기를 저장하면 승점표가 표시됩니다.',
+                          style: TextStyle(color: palette.textSecondary))
+                    else
+                      _StandingsMatrix(
+                        standings: standings,
+                        finished: finished,
+                        captainName: captainName,
+                      ),
 
                     // 진행 중 경기
                     const SectionTitle('진행 중인 경기'),
@@ -179,12 +186,15 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                       ),
                     ],
 
-                    // 종료된 경기
+                    // 경기 결과 (1경기부터 순서대로)
                     if (finished.isNotEmpty) ...[
-                      const SectionTitle('종료된 경기'),
-                      for (final m in finished.reversed)
-                        _FinishedMatchRow(
-                            match: m, captainName: captainName),
+                      const SectionTitle('경기 결과'),
+                      for (var i = 0; i < finished.length; i++)
+                        _MatchResultRow(
+                          index: i + 1,
+                          match: finished[i],
+                          captainName: captainName,
+                        ),
                     ],
                   ],
                 ),
@@ -353,55 +363,110 @@ class _AlarmBanner extends StatelessWidget {
   }
 }
 
-class _StandingsTable extends StatelessWidget {
-  const _StandingsTable(
-      {required this.standings, required this.captainName});
+/// 팀 × 매 경기 득점 매트릭스 + 승점 표.
+///
+/// 행: 팀(승점 높은 순), 열: 1·2·3… 경기별 그 팀의 득점(미출전은 '–'),
+/// 마지막 열: 승점(승 2·무 1·패 0). 경기 수가 많으면 가로 스크롤.
+class _StandingsMatrix extends StatelessWidget {
+  const _StandingsMatrix({
+    required this.standings,
+    required this.finished,
+    required this.captainName,
+  });
 
   final List<TeamStanding> standings;
+  final List<GameMatch> finished;
   final String Function(String) captainName;
+
+  static const _teamW = 116.0;
+  static const _cellW = 30.0;
+  static const _ptW = 44.0;
 
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
-    return Column(
+
+    Widget cell(String text,
+        {double w = _cellW,
+        Color? color,
+        FontWeight weight = FontWeight.w500}) {
+      return SizedBox(
+        width: w,
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: color, fontWeight: weight)),
+      );
+    }
+
+    final header = Row(
       children: [
-        for (var i = 0; i < standings.length; i++)
-          _standingRow(context, i, standings[i], palette),
+        SizedBox(
+          width: _teamW,
+          child: Text('팀',
+              style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+        ),
+        for (var j = 0; j < finished.length; j++)
+          cell('${j + 1}', color: palette.textSecondary),
+        cell('승점', w: _ptW, color: palette.textSecondary),
       ],
     );
-  }
 
-  Widget _standingRow(
-      BuildContext context, int rank, TeamStanding s, AppPalette palette) {
-    final color = AppColors.ofTeam(_token(s.color));
-    const medals = ['🥇', '🥈', '🥉'];
-    return LeftAccentContainer(
-      accent: color,
-      background: palette.bgSecondary,
-      margin: const EdgeInsets.only(bottom: 8),
+    List<Widget> teamRow(TeamStanding s) {
+      final color = AppColors.ofTeam(_token(s.color));
+      final cells = <Widget>[];
+      for (final m in finished) {
+        int? goals;
+        var win = false;
+        if (m.teamA == s.color) {
+          goals = m.scoreA;
+          win = m.scoreA > m.scoreB;
+        } else if (m.teamB == s.color) {
+          goals = m.scoreB;
+          win = m.scoreB > m.scoreA;
+        }
+        cells.add(cell(
+          goals?.toString() ?? '–',
+          color: goals == null
+              ? palette.textSecondary
+              : (win ? color : palette.textPrimary),
+          weight: win ? FontWeight.w800 : FontWeight.w500,
+        ));
+      }
+      return [
+        SizedBox(
+          width: _teamW,
+          child: Text('${_ko(s.color)}${captainName(s.color)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w700, color: color)),
+        ),
+        ...cells,
+        cell('${s.points}', w: _ptW, weight: FontWeight.w800),
+      ];
+    }
+
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: [
-          Text(rank < medals.length ? medals[rank] : '${rank + 1}',
-              style: const TextStyle(fontSize: 18)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${_ko(s.color)}${captainName(s.color)}',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, color: color)),
-                Text('${s.wins}승 ${s.draws}무 ${s.losses}패 · 득실 ${s.goalDiff >= 0 ? '+' : ''}${s.goalDiff}',
-                    style: TextStyle(
-                        fontSize: 12, color: palette.textSecondary)),
-              ],
+      decoration: BoxDecoration(
+        color: palette.bgSecondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            header,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Divider(height: 1, color: palette.border),
             ),
-          ),
-          Text('${s.points}점',
-              style: const TextStyle(
-                  fontWeight: FontWeight.w800, fontSize: 16)),
-        ],
+            for (var i = 0; i < standings.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              Row(children: teamRow(standings[i])),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -529,28 +594,70 @@ class _ScoreColumn extends StatelessWidget {
   }
 }
 
-class _FinishedMatchRow extends StatelessWidget {
-  const _FinishedMatchRow(
-      {required this.match, required this.captainName});
+/// 종료된 한 경기의 결과 행: "N경기  레드 4 : 2 옐로   레드 승 +2".
+class _MatchResultRow extends StatelessWidget {
+  const _MatchResultRow({
+    required this.index,
+    required this.match,
+    required this.captainName,
+  });
 
+  final int index;
   final GameMatch match;
   final String Function(String) captainName;
 
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
+    final ca = AppColors.ofTeam(_token(match.teamA));
+    final cb = AppColors.ofTeam(_token(match.teamB));
+    final a = match.scoreA;
+    final b = match.scoreB;
+
+    String result;
+    Color resultColor;
+    if (a > b) {
+      result = '${_ko(match.teamA)} 승 +2';
+      resultColor = ca;
+    } else if (a < b) {
+      result = '${_ko(match.teamB)} 승 +2';
+      resultColor = cb;
+    } else {
+      result = '무승부 · 각 +1';
+      resultColor = palette.textSecondary;
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
+          SizedBox(
+            width: 42,
+            child: Text('$index경기',
+                style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+          ),
           Expanded(
-            child: Text(
-              '${_ko(match.teamA)} ${match.scoreA} : ${match.scoreB} ${_ko(match.teamB)}',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: '${_ko(match.teamA)} $a',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: ca)),
+                const TextSpan(
+                    text: '  :  ',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                TextSpan(
+                    text: '$b ${_ko(match.teamB)}',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: cb)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text('${match.durationMin}분',
-              style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+          Text(result,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: resultColor)),
         ],
       ),
     );
