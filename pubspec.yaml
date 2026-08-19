@@ -42,10 +42,12 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  web:
-    generated: true
-    image_path: "assets/icon/app_icon.png"
+  remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
   min_sdk_android: 23
-  adaptive_icon_background: "#185FA5"
-  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  # 적응형 아이콘: 배경은 로고 배경과 같은 다크 네이비, 전경은 로고 이미지 그대로.
+  adaptive_icon_background: "#12101A"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
