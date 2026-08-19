@@ -20,8 +20,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.futsal_connect"
+        // 플레이스토어 출시용 고유 Application ID. (namespace는 내부 코드용이라 그대로 두어도 무방)
+        applicationId = "com.futsalconnect.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
