@@ -24,6 +24,11 @@ GoogleService-Info.plist
 lib/firebase_options.dart
 .firebase/
 
+# 릴리스 서명 비밀 (절대 커밋 금지)
+android/key.properties
+*.jks
+*.keystore
+
 # Android/iOS 로컬 설정
 android/local.properties
 android/.gradle/
