@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -52,10 +54,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _appleSignIn() async {
+    await ref.read(authControllerProvider.notifier).signInWithApple();
+    final state = ref.read(authControllerProvider);
+    if (state.hasError && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Apple 로그인 실패: ${authErrorMessage(state.error!)}')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
     final loading = ref.watch(authControllerProvider).isLoading;
+    // "Apple로 로그인"은 iOS 심사 필수 항목이라 iOS에서만 노출한다.
+    final showApple = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
     return Scaffold(
       appBar: const GradientAppBar(title: '로그인', centerTitle: true),
@@ -90,9 +104,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               loading: loading,
               onPressed: loading ? null : _googleSignIn,
             ),
+            if (showApple) ...[
+              const SizedBox(height: 10),
+              _AppleButton(
+                loading: loading,
+                onPressed: loading ? null : _appleSignIn,
+              ),
+            ],
             const SizedBox(height: 8),
             Center(
-              child: Text('카카오·Apple 로그인은 준비 중이에요',
+              child: Text(
+                  showApple ? '카카오 로그인은 준비 중이에요' : '카카오·Apple 로그인은 준비 중이에요',
                   style: TextStyle(fontSize: 12, color: palette.textSecondary)),
             ),
             const SizedBox(height: 16),
@@ -118,6 +140,35 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Apple 계정 로그인 버튼(iOS 전용). Apple 브랜드 가이드에 맞춰 검정 배경 + 사과 로고.
+class _AppleButton extends StatelessWidget {
+  const _AppleButton({required this.loading, required this.onPressed});
+
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        icon: const Icon(Icons.apple, size: 22, color: Colors.white),
+        label: Text(loading ? '로그인 중...' : 'Apple로 계속',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
       ),
     );
   }

@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../data/user_repository.dart';
 import '../../models/models.dart';
@@ -128,6 +133,67 @@ class AuthController extends AsyncNotifier<void> {
     });
   }
 
+  /// Apple 계정으로 로그인. iOS 심사 지침(4.8)상 Google 등 소셜 로그인을 제공하면
+  /// "Apple로 로그인"도 함께 제공해야 하므로 iOS에서 노출한다.
+  ///
+  /// Firebase의 Apple 공급자는 재생(replay) 공격 방지를 위해 nonce를 요구한다.
+  /// 원본 nonce의 SHA-256 해시를 Apple 요청에 넘기고, 원본(rawNonce)을 Firebase
+  /// credential에 넘겨 서버가 대조하도록 한다. 이름/이메일은 최초 로그인 때만
+  /// 내려오므로, 그때 받은 값으로 프로필을 만든다.
+  Future<void> signInWithApple() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final rawNonce = _generateNonce();
+      final hashedNonce = _sha256ofString(rawNonce);
+
+      final appleCredential = await SignInWithApple.getAppleIDCredential(
+        scopes: const [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+        nonce: hashedNonce,
+      );
+
+      final oauthCredential = OAuthProvider('apple.com').credential(
+        idToken: appleCredential.identityToken,
+        rawNonce: rawNonce,
+      );
+      final result = await _auth.signInWithCredential(oauthCredential);
+      final user = result.user;
+      if (user == null) return;
+
+      // Apple은 이름을 최초 로그인 때만 준다. 있으면 표시 이름으로 저장한다.
+      final appleName = [
+        appleCredential.givenName,
+        appleCredential.familyName,
+      ].where((s) => s != null && s.trim().isNotEmpty).join(' ').trim();
+      if (appleName.isNotEmpty &&
+          (user.displayName == null || user.displayName!.trim().isEmpty)) {
+        await user.updateDisplayName(appleName);
+      }
+
+      // 프로필이 없으면(최초 Apple 로그인) 기본 프로필을 만든다.
+      final repo = ref.read(userRepositoryProvider);
+      final existing = await repo.getProfiles([user.uid]);
+      if (existing.isEmpty) {
+        final name = appleName.isNotEmpty
+            ? appleName
+            : (user.displayName?.trim().isNotEmpty == true
+                ? user.displayName!.trim()
+                : (user.email?.split('@').first ?? '사용자'));
+        await repo.saveProfile(
+          UserProfile(
+            uid: user.uid,
+            name: name,
+            email: user.email ?? '',
+            foot: Foot.right,
+            position: Position.midfielder,
+          ),
+        );
+      }
+    });
+  }
+
   /// 로그아웃. Google 캐시 계정도 함께 해제해 다음 로그인 때 계정 선택이 뜨도록 한다.
   Future<void> signOut() async {
     state = const AsyncLoading();
@@ -144,6 +210,23 @@ class AuthController extends AsyncNotifier<void> {
 
 final authControllerProvider =
     AsyncNotifierProvider<AuthController, void>(AuthController.new);
+
+/// 암호학적으로 안전한 랜덤 nonce 문자열을 생성한다(Apple 로그인용).
+String _generateNonce([int length = 32]) {
+  const charset =
+      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._';
+  final random = Random.secure();
+  return List.generate(
+    length,
+    (_) => charset[random.nextInt(charset.length)],
+  ).join();
+}
+
+/// 문자열의 SHA-256 해시를 16진수 문자열로 반환한다(Apple nonce 해싱용).
+String _sha256ofString(String input) {
+  final bytes = utf8.encode(input);
+  return sha256.convert(bytes).toString();
+}
 
 /// 현재 로그인 사용자의 Firestore 프로필을 실시간 구독한다.
 /// 미로그인 또는 문서 없음이면 null.
