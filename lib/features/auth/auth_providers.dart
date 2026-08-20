@@ -11,6 +11,18 @@ import '../../models/user_profile.dart';
 /// 2단계: 이메일/비밀번호 로그인·회원가입·로그아웃을 Firebase Auth로 처리한다.
 /// (Google/Apple/카카오는 다음 단계에서 추가)
 
+/// Firebase 프로젝트의 웹 OAuth 클라이언트 ID(google-services.json의 client_type 3).
+///
+/// Android에서 Google 로그인 시 이 ID를 serverClientId로 넘겨야 idToken이 채워지고,
+/// Firebase signInWithCredential이 성공한다. google-services.json에 앱 항목이 여러 개
+/// 있을 때 default_web_client_id가 제대로 잡히지 않아 idToken이 null이 되는 문제를
+/// 막기 위해 명시적으로 지정한다.
+const String _googleWebClientId =
+    '924489131639-gbkuc53855l8cpbog51j5mcu6n9ai0jc.apps.googleusercontent.com';
+
+/// serverClientId를 명시한 GoogleSignIn 공유 인스턴스.
+final GoogleSignIn _googleSignIn = GoogleSignIn(serverClientId: _googleWebClientId);
+
 /// FirebaseAuth 인스턴스.
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
@@ -86,7 +98,7 @@ class AuthController extends AsyncNotifier<void> {
   Future<void> signInWithGoogle() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final googleUser = await GoogleSignIn().signIn();
+      final googleUser = await _googleSignIn.signIn();
       if (googleUser == null) return; // 사용자가 취소함
       final googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
@@ -121,7 +133,7 @@ class AuthController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       try {
-        await GoogleSignIn().signOut();
+        await _googleSignIn.signOut();
       } catch (_) {
         // Google로 로그인하지 않았어도 무시.
       }
