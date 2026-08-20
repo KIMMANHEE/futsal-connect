@@ -46,8 +46,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref.read(authControllerProvider.notifier).signInWithGoogle();
     final state = ref.read(authControllerProvider);
     if (state.hasError && mounted) {
+      // 디버그: 실제 예외 원문을 그대로 노출해 원인을 파악한다(확인 후 원복 예정).
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Google 로그인 실패: ${authErrorMessage(state.error!)}')),
+        SnackBar(
+          duration: const Duration(seconds: 20),
+          content: Text('DEBUG 로그인 오류: ${state.error}'),
+        ),
       );
     }
   }
