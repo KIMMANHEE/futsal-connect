@@ -1,0 +1,52 @@
+# Codemagic CI/CD — iOS 앱을 빌드해 TestFlight에 업로드하는 설정.
+# 문서: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/
+#
+# ── Codemagic UI에서 미리 등록해야 하는 것 ─────────────────────────────
+# 1) App Store Connect API 통합  (Teams → Integrations → App Store Connect)
+#      통합 이름(아래 integrations 값과 동일해야 함): Codemagic
+#      Issuer ID / Key ID / AuthKey_*.p8 파일 등록
+# 2) 환경변수 그룹 "firebase"  (앱 설정 → Environment variables → Group: firebase)
+#      GOOGLE_SERVICE_INFO_PLIST_B64  = GoogleService-Info.plist 를 base64 인코딩한 값 (🔒 Secure 체크)
+#      APP_STORE_APPLE_ID             = App Store Connect 앱의 Apple ID (숫자 10자리)
+#
+# ⚠️ GoogleService-Info.plist 는 저장소에 커밋하지 않으므로(gitignore),
+#    빌드 시 위 base64 변수에서 복원한다.
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight 배포
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.futsalconnect.app
+      groups:
+        - firebase
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: GoogleService-Info.plist 복원 (base64 → 파일)
+        script: |
+          echo "$GOOGLE_SERVICE_INFO_PLIST_B64" | base64 --decode \
+            > "$CM_BUILD_DIR/ios/Runner/GoogleService-Info.plist"
+      - name: Flutter 패키지 설치
+        script: flutter pub get
+      - name: iOS 서명 프로파일 적용 (자동 서명)
+        script: xcode-project use-profiles
+      - name: IPA 빌드 (TestFlight 빌드번호 자동 +1)
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          flutter build ipa --release \
+            --build-number=$(($LATEST + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
