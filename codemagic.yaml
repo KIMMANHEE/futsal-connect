@@ -33,6 +33,11 @@ workflows:
       xcode: latest
       cocoapods: default
     scripts:
+      - name: Swift Package Manager 비활성화 (Firebase 등 플러그인 호환)
+        script: |
+          # firebase_auth/messaging/storage 등은 아직 SPM 미지원이라 CocoaPods와
+          # 충돌한다. SPM을 꺼서 모든 플러그인을 CocoaPods로 통일한다.
+          flutter config --no-enable-swift-package-manager
       - name: 코드 서명 설정 (인증서·프로파일 자동 생성/재사용)
         script: |
           keychain initialize
