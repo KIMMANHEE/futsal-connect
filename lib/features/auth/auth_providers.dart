@@ -262,3 +262,19 @@ String authErrorMessage(Object error) {
   }
   return '오류가 발생했습니다. 다시 시도해주세요.';
 }
+
+/// 소셜 로그인(Apple·Google) 진단용 메시지.
+///
+/// 이메일 로그인은 사용자 친화적 문구가 맞지만, 소셜 로그인은 실패 원인이
+/// 콘솔 설정(nonce·audience·프로젝트 불일치 등)인 경우가 많다. 그때
+/// `invalid-credential`을 "이메일/비밀번호 오류"로 뭉개면 진짜 원인이
+/// 가려지므로, FirebaseAuthException의 원본 코드와 메시지를 그대로 노출한다.
+String authErrorDetail(Object error) {
+  if (error is FirebaseAuthException) {
+    final msg = error.message;
+    return (msg != null && msg.trim().isNotEmpty)
+        ? '[${error.code}] ${msg.trim()}'
+        : '[${error.code}]';
+  }
+  return error.toString();
+}

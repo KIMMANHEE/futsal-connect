@@ -49,7 +49,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final state = ref.read(authControllerProvider);
     if (state.hasError && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Google 로그인 실패: ${authErrorMessage(state.error!)}')),
+        SnackBar(content: Text('Google 로그인 실패: ${authErrorDetail(state.error!)}')),
       );
     }
   }
@@ -59,7 +59,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final state = ref.read(authControllerProvider);
     if (state.hasError && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Apple 로그인 실패: ${authErrorMessage(state.error!)}')),
+        SnackBar(
+          content: Text('Apple 로그인 실패: ${authErrorDetail(state.error!)}'),
+          duration: const Duration(seconds: 8),
+        ),
       );
     }
   }
