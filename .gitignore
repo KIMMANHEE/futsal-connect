@@ -18,11 +18,14 @@ pubspec.lock
 # OS
 .DS_Store
 
-# Firebase (2단계 이후 추가되는 민감 설정 파일)
+# Firebase (플랫폼 네이티브 설정은 CI에서 base64로 복원)
 google-services.json
 GoogleService-Info.plist
-lib/firebase_options.dart
 .firebase/
+# lib/firebase_options.dart 는 저장소에 커밋한다.
+#  - Firebase 설정값(apiKey 등)은 앱 식별자일 뿐 '비밀'이 아니며,
+#    실제 보안은 Firestore 보안 규칙 + Firebase 인증이 담당한다.
+#  - CI(Codemagic)가 새로 clone해도 빌드가 이 파일을 찾을 수 있어야 한다.
 
 # 릴리스 서명 비밀 (절대 커밋 금지)
 android/key.properties
