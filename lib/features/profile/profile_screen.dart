@@ -28,6 +28,9 @@ class ProfileScreen extends ConsumerWidget {
     final stats = ref.watch(clubStatsProvider);
     final myStats = ref.watch(myMatchStatsProvider);
     final loading = ref.watch(authControllerProvider).isLoading;
+    // 이메일 로그인 사용자는 탈퇴 시 비밀번호 재확인이 필요하다.
+    final needsPassword =
+        user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
     final displayName = (profile?.name.isNotEmpty ?? false)
         ? profile!.name
@@ -120,10 +123,82 @@ class ProfileScreen extends ConsumerWidget {
                 ? null
                 : () => ref.read(authControllerProvider.notifier).signOut(),
           ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: loading
+                  ? null
+                  : () => _confirmAndDeleteAccount(context, ref, needsPassword),
+              child: const Text(
+                '회원 탈퇴',
+                style: TextStyle(color: AppColors.error, fontSize: 13),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+/// 회원 탈퇴 확인 → 계정·데이터 삭제. 이메일 사용자는 비밀번호 재확인을 받는다.
+/// 성공 시 라우터가 로그인 화면으로 보낸다.
+Future<void> _confirmAndDeleteAccount(
+    BuildContext context, WidgetRef ref, bool needsPassword) async {
+  final pwController = TextEditingController();
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('회원 탈퇴'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('계정과 프로필 정보가 영구 삭제되며 되돌릴 수 없습니다.\n계속하시겠어요?'),
+          if (needsPassword) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: pwController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: '비밀번호 확인',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('취소'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('탈퇴', style: TextStyle(color: AppColors.error)),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true) {
+    pwController.dispose();
+    return;
+  }
+
+  // 라우트가 바뀌어도 살아있는 앱 레벨 메신저를 미리 확보한다.
+  final messenger = ScaffoldMessenger.of(context);
+  final password = needsPassword ? pwController.text : null;
+  pwController.dispose();
+
+  await ref.read(authControllerProvider.notifier).deleteAccount(password: password);
+  final state = ref.read(authControllerProvider);
+  if (state.hasError) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('탈퇴 실패: ${authErrorDetail(state.error!)}')),
+    );
+  }
+  // 성공 시엔 authStateChanges → 라우터가 로그인 화면으로 이동시킨다.
 }
 
 /// 탭하면 갤러리에서 사진을 골라 프로필 사진을 업로드하는 아바타.

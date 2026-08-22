@@ -42,6 +42,15 @@ class UserRepository {
     return _users.doc(uid).set({'photoUrl': url}, SetOptions(merge: true));
   }
 
+  /// 회원 탈퇴 시 사용자 문서(users/{uid})를 삭제한다.
+  ///
+  /// 계정 삭제(Auth) 전에, 인증된 상태에서 호출해야 한다(보안 규칙상 본인만 삭제
+  /// 가능). 동호회 멤버십·메시지 등 부수 데이터의 정리는 서버(Cloud Functions)에서
+  /// 별도로 처리할 수 있다.
+  Future<void> deleteUserData(String uid) {
+    return _users.doc(uid).delete();
+  }
+
   /// FCM 토큰을 사용자 문서에 추가한다(여러 기기 지원, 중복은 무시).
   Future<void> addFcmToken(String uid, String token) {
     return _users.doc(uid).set(

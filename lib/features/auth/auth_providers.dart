@@ -151,6 +151,68 @@ class AuthController extends AsyncNotifier<void> {
       await _auth.signOut();
     });
   }
+
+  /// 회원 탈퇴. Firestore 사용자 데이터를 지운 뒤 Firebase 계정을 삭제한다.
+  ///
+  /// Apple 심사 지침 5.1.1(v): 계정을 만들 수 있는 앱은 앱 내 계정 삭제도
+  /// 제공해야 한다. 계정 삭제는 보안상 최근 로그인을 요구할 수 있어
+  /// (`requires-recent-login`) 재인증 후 다시 시도한다. 이메일 사용자의
+  /// 재인증에는 [password]가 필요하다.
+  ///
+  /// 삭제 성공 시 authStateChanges가 로그아웃으로 바뀌어 라우터가 로그인
+  /// 화면으로 보낸다.
+  Future<void> deleteAccount({String? password}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final user = _auth.currentUser;
+      if (user == null) return;
+      final uid = user.uid;
+
+      // 1) 신원 재확인(재인증). 계정 삭제는 최근 로그인을 요구하므로 먼저
+      //    재인증한다. 취소/실패 시 여기서 중단되어 아무것도 삭제되지 않는다.
+      await _reauthenticate(user, password: password);
+      // 2) 인증된 상태에서 Firestore 사용자 데이터를 삭제한다(본인만 가능).
+      await ref.read(userRepositoryProvider).deleteUserData(uid);
+      // 3) Firebase 계정 삭제.
+      await user.delete();
+      // 4) 소셜 캐시 정리(있으면).
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {}
+    });
+  }
+
+  /// 계정 삭제용 재인증. 로그인 수단에 맞춰 재인증한다.
+  Future<void> _reauthenticate(User user, {String? password}) async {
+    final providers = user.providerData.map((p) => p.providerId).toSet();
+    if (providers.contains('google.com')) {
+      final gUser = await _googleSignIn.signIn();
+      if (gUser == null) {
+        throw FirebaseAuthException(
+            code: 'reauth-cancelled', message: '재인증이 취소되었습니다.');
+      }
+      final gAuth = await gUser.authentication;
+      final cred = GoogleAuthProvider.credential(
+        accessToken: gAuth.accessToken,
+        idToken: gAuth.idToken,
+      );
+      await user.reauthenticateWithCredential(cred);
+    } else if (providers.contains('apple.com')) {
+      await user.reauthenticateWithProvider(AppleAuthProvider());
+    } else if (providers.contains('password')) {
+      final email = user.email;
+      if (email == null || password == null || password.isEmpty) {
+        throw FirebaseAuthException(
+            code: 'reauth-password-required', message: '비밀번호 확인이 필요합니다.');
+      }
+      final cred =
+          EmailAuthProvider.credential(email: email, password: password);
+      await user.reauthenticateWithCredential(cred);
+    } else {
+      throw FirebaseAuthException(
+          code: 'reauth-unsupported', message: '재인증을 지원하지 않는 로그인 방식입니다.');
+    }
+  }
 }
 
 final authControllerProvider =
