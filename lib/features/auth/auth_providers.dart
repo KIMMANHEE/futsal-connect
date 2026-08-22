@@ -1,11 +1,6 @@
-import 'dart:convert';
-import 'dart:math';
-
-import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../data/user_repository.dart';
 import '../../models/models.dart';
@@ -143,44 +138,30 @@ class AuthController extends AsyncNotifier<void> {
   Future<void> signInWithApple() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      final rawNonce = _generateNonce();
-      final hashedNonce = _sha256ofString(rawNonce);
-
-      final appleCredential = await SignInWithApple.getAppleIDCredential(
-        scopes: const [
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
-        nonce: hashedNonce,
-      );
-
-      final oauthCredential = OAuthProvider('apple.com').credential(
-        idToken: appleCredential.identityToken,
-        rawNonce: rawNonce,
-      );
-      final result = await _auth.signInWithCredential(oauthCredential);
+      // Firebase가 관리하는 네이티브 Apple 로그인 플로우를 사용한다.
+      //
+      // 수동 방식(getAppleIDCredential로 토큰을 받아 OAuthProvider.credential로
+      // Firebase에 넘기기)은 번들 ID·공급자·nonce 코드가 모두 정상인데도
+      // 'Invalid OAuth response from apple.com'(invalid-credential)로 실패하는
+      // 사례가 있다. signInWithProvider는 nonce 생성·토큰 교환을 Firebase iOS
+      // SDK가 내부에서 처리하므로 수동 플로우의 미세한 불일치를 없앤다.
+      // iOS 네이티브 Apple 시트는 동일하게 뜬다.
+      final provider = AppleAuthProvider()
+        ..addScope('email')
+        ..addScope('name');
+      final result = await _auth.signInWithProvider(provider);
       final user = result.user;
       if (user == null) return;
 
-      // Apple은 이름을 최초 로그인 때만 준다. 있으면 표시 이름으로 저장한다.
-      final appleName = [
-        appleCredential.givenName,
-        appleCredential.familyName,
-      ].where((s) => s != null && s.trim().isNotEmpty).join(' ').trim();
-      if (appleName.isNotEmpty &&
-          (user.displayName == null || user.displayName!.trim().isEmpty)) {
-        await user.updateDisplayName(appleName);
-      }
-
+      // Apple은 이름을 최초 로그인 때만 준다. signInWithProvider는 그 이름을
+      // Firebase user.displayName 에 채워주므로 별도 updateDisplayName은 불필요.
       // 프로필이 없으면(최초 Apple 로그인) 기본 프로필을 만든다.
       final repo = ref.read(userRepositoryProvider);
       final existing = await repo.getProfiles([user.uid]);
       if (existing.isEmpty) {
-        final name = appleName.isNotEmpty
-            ? appleName
-            : (user.displayName?.trim().isNotEmpty == true
-                ? user.displayName!.trim()
-                : (user.email?.split('@').first ?? '사용자'));
+        final name = (user.displayName?.trim().isNotEmpty == true)
+            ? user.displayName!.trim()
+            : (user.email?.split('@').first ?? '사용자');
         await repo.saveProfile(
           UserProfile(
             uid: user.uid,
@@ -210,23 +191,6 @@ class AuthController extends AsyncNotifier<void> {
 
 final authControllerProvider =
     AsyncNotifierProvider<AuthController, void>(AuthController.new);
-
-/// 암호학적으로 안전한 랜덤 nonce 문자열을 생성한다(Apple 로그인용).
-String _generateNonce([int length = 32]) {
-  const charset =
-      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._';
-  final random = Random.secure();
-  return List.generate(
-    length,
-    (_) => charset[random.nextInt(charset.length)],
-  ).join();
-}
-
-/// 문자열의 SHA-256 해시를 16진수 문자열로 반환한다(Apple nonce 해싱용).
-String _sha256ofString(String input) {
-  final bytes = utf8.encode(input);
-  return sha256.convert(bytes).toString();
-}
 
 /// 현재 로그인 사용자의 Firestore 프로필을 실시간 구독한다.
 /// 미로그인 또는 문서 없음이면 null.
