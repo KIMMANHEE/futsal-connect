@@ -42,7 +42,11 @@ class UserProfile {
     return parts.join(' • ');
   }
 
-  /// Firestore 저장용 맵. createdAt은 서버 타임스탬프로 기록한다.
+  /// Firestore 저장용 맵.
+  ///
+  /// createdAt(가입 시각)은 문서가 없을 때(최초 생성)만 서버 타임스탬프로 기록한다.
+  /// 프로필 수정 시에는 기존 profile(createdAt이 채워진 상태)로 저장하므로
+  /// merge 업데이트에서 createdAt이 빠져 가입 시각이 보존된다.
   Map<String, dynamic> toMap() => {
         'name': name,
         'email': email,
@@ -51,7 +55,7 @@ class UserProfile {
         'age': age,
         'heightCm': heightCm,
         'weightKg': weightKg,
-        'createdAt': FieldValue.serverTimestamp(),
+        if (createdAt == null) 'createdAt': FieldValue.serverTimestamp(),
       };
 
   /// Firestore 문서에서 복원. 알 수 없는 enum 값은 기본값으로 대체한다.

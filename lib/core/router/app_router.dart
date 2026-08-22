@@ -18,6 +18,7 @@ import '../../features/gameday/game_day_detail_screen.dart';
 import '../../features/gameday/game_day_screen.dart';
 import '../../features/gameday/match_board_screen.dart';
 import '../../features/gameday/teams_tab_screen.dart';
+import '../../features/profile/profile_edit_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/gameday/score_tab_screen.dart';
 import '../../features/settlement/game_settlement_screen.dart';
@@ -41,6 +42,11 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(authRepaint.dispose);
 
+  // 프로필 문서 상태(없음↔있음)와 인증 컨트롤러 로딩이 바뀌면 게이트를
+  // 다시 평가해야 하므로, 두 provider 변화 때 라우터를 새로고침한다.
+  ref.listen(currentUserProfileProvider, (_, __) => authRepaint.poke());
+  ref.listen(authControllerProvider, (_, __) => authRepaint.poke());
+
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: authRepaint,
@@ -57,8 +63,25 @@ final routerProvider = Provider<GoRouter>((ref) {
         return authLocations.contains(loc) ? null : '/login';
       }
 
-      // 로그인 상태: 스플래시/로그인/회원가입에 있으면 메인으로.
-      if (loc == '/splash' || authLocations.contains(loc)) {
+      // 로그인/회원가입/소셜 처리가 진행 중이거나 프로필을 아직 못 읽었으면
+      // 스플래시에서 대기한다(중간에 엉뚱한 화면이 깜빡이는 것을 방지).
+      final authBusy = ref.read(authControllerProvider).isLoading;
+      final profileAsync = ref.read(currentUserProfileProvider);
+      final profileResolving = profileAsync.isLoading && !profileAsync.hasValue;
+      if (authBusy || profileResolving) {
+        return loc == '/splash' ? null : '/splash';
+      }
+
+      // 로그인했지만 프로필 문서가 없으면(소셜 최초 로그인) 필수 입력 화면으로.
+      final hasProfile = profileAsync.valueOrNull != null;
+      if (!hasProfile) {
+        return loc == '/profile-complete' ? null : '/profile-complete';
+      }
+
+      // 프로필이 있으면 대기/인증/완성 화면에 있을 때 메인으로 보낸다.
+      if (loc == '/splash' ||
+          loc == '/profile-complete' ||
+          authLocations.contains(loc)) {
         return '/main';
       }
       return null;
@@ -69,6 +92,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/profile-setup',
           builder: (_, __) => const ProfileSetupScreen()),
+      // 소셜 최초 로그인 시 필수 프로필 입력(게이트가 이 경로로 강제한다).
+      GoRoute(
+          path: '/profile-complete',
+          builder: (_, __) =>
+              const ProfileEditScreen(mode: ProfileFormMode.complete)),
+      // 프로필 수정(프로필 탭의 '프로필 수정' 버튼에서 진입).
+      GoRoute(
+          path: '/profile-edit',
+          builder: (_, __) =>
+              const ProfileEditScreen(mode: ProfileFormMode.edit)),
       GoRoute(path: '/rps', builder: (_, __) => const RpsScreen()),
       GoRoute(path: '/clubs', builder: (_, __) => const ClubScreen()),
       GoRoute(
