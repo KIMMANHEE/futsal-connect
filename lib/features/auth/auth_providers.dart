@@ -105,26 +105,9 @@ class AuthController extends AsyncNotifier<void> {
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
-      final result = await _auth.signInWithCredential(credential);
-      final user = result.user;
-      if (user == null) return;
-
-      // 프로필이 없으면(최초 Google 로그인) 기본 프로필을 만든다.
-      final repo = ref.read(userRepositoryProvider);
-      final existing = await repo.getProfiles([user.uid]);
-      if (existing.isEmpty) {
-        await repo.saveProfile(
-          UserProfile(
-            uid: user.uid,
-            name: user.displayName?.trim().isNotEmpty == true
-                ? user.displayName!.trim()
-                : (user.email?.split('@').first ?? '사용자'),
-            email: user.email ?? '',
-            foot: Foot.right,
-            position: Position.midfielder,
-          ),
-        );
-      }
+      await _auth.signInWithCredential(credential);
+      // 최초 로그인(프로필 문서 없음)이면 라우터 게이트가 프로필 입력 화면으로
+      // 보낸다. 프로필 생성은 그 화면에서 사용자 입력으로 처리한다.
     });
   }
 
@@ -149,29 +132,10 @@ class AuthController extends AsyncNotifier<void> {
       final provider = AppleAuthProvider()
         ..addScope('email')
         ..addScope('name');
-      final result = await _auth.signInWithProvider(provider);
-      final user = result.user;
-      if (user == null) return;
-
-      // Apple은 이름을 최초 로그인 때만 준다. signInWithProvider는 그 이름을
-      // Firebase user.displayName 에 채워주므로 별도 updateDisplayName은 불필요.
-      // 프로필이 없으면(최초 Apple 로그인) 기본 프로필을 만든다.
-      final repo = ref.read(userRepositoryProvider);
-      final existing = await repo.getProfiles([user.uid]);
-      if (existing.isEmpty) {
-        final name = (user.displayName?.trim().isNotEmpty == true)
-            ? user.displayName!.trim()
-            : (user.email?.split('@').first ?? '사용자');
-        await repo.saveProfile(
-          UserProfile(
-            uid: user.uid,
-            name: name,
-            email: user.email ?? '',
-            foot: Foot.right,
-            position: Position.midfielder,
-          ),
-        );
-      }
+      await _auth.signInWithProvider(provider);
+      // 최초 로그인(프로필 문서 없음)이면 라우터 게이트가 프로필 입력 화면으로
+      // 보낸다. Apple이 최초 1회 제공한 이름은 user.displayName 에 담기므로
+      // 프로필 입력 화면의 이름 기본값으로 사용한다.
     });
   }
 

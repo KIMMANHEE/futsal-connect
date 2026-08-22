@@ -14,6 +14,10 @@ class GoRouterRefreshStream extends ChangeNotifier {
 
   late final StreamSubscription<dynamic> _subscription;
 
+  /// 스트림 외의 소스(예: 프로필 문서 상태·인증 컨트롤러 로딩) 변화에도
+  /// 라우터가 redirect를 다시 평가하도록 외부에서 호출한다.
+  void poke() => notifyListeners();
+
   @override
   void dispose() {
     _subscription.cancel();

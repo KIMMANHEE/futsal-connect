@@ -109,7 +109,10 @@ class ProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
           ],
-          const SecondaryButton(label: '프로필 수정'),
+          SecondaryButton(
+            label: '프로필 수정',
+            onPressed: () => context.push('/profile-edit'),
+          ),
           const SizedBox(height: 8),
           SecondaryButton(
             label: loading ? '로그아웃 중...' : '로그아웃',
