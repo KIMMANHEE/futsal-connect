@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -117,6 +118,20 @@ class ProfileScreen extends ConsumerWidget {
             onPressed: () => context.push('/profile-edit'),
           ),
           const SizedBox(height: 8),
+          const SectionTitle('정보 및 지원'),
+          _LinkTile(
+            icon: Icons.privacy_tip_outlined,
+            label: '개인정보처리방침',
+            onTap: () => _openUrl(context,
+                'https://kimmanhee.github.io/futsalconnect-legal/privacy-policy.html'),
+          ),
+          _LinkTile(
+            icon: Icons.mail_outline,
+            label: '문의하기',
+            onTap: () => _openUrl(
+                context, 'mailto:pado9317@gmail.com?subject=Futsal%20Connect%20문의'),
+          ),
+          const SizedBox(height: 16),
           SecondaryButton(
             label: loading ? '로그아웃 중...' : '로그아웃',
             onPressed: loading
@@ -199,6 +214,58 @@ Future<void> _confirmAndDeleteAccount(
     );
   }
   // 성공 시엔 authStateChanges → 라우터가 로그인 화면으로 이동시킨다.
+}
+
+/// 외부 URL(개인정보처리방침·mailto 등)을 기본 앱으로 연다.
+Future<void> _openUrl(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok) {
+      messenger
+          .showSnackBar(const SnackBar(content: Text('링크를 열 수 없습니다.')));
+    }
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text('링크를 열 수 없습니다.')));
+  }
+}
+
+/// 아이콘 + 라벨 + 화살표의 링크 행(정보/지원 항목).
+class _LinkTile extends StatelessWidget {
+  const _LinkTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).palette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: palette.textSecondary),
+            const SizedBox(width: 12),
+            Text(label,
+                style: TextStyle(fontSize: 14, color: palette.textPrimary)),
+            const Spacer(),
+            Icon(Icons.chevron_right, size: 20, color: palette.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 탭하면 갤러리에서 사진을 골라 프로필 사진을 업로드하는 아바타.
