@@ -42,6 +42,53 @@ class UserRepository {
     return _users.doc(uid).set({'photoUrl': url}, SetOptions(merge: true));
   }
 
+  /// 특정 사용자를 차단한다(내 문서의 blockedUids에 추가).
+  ///
+  /// 차단은 클라이언트에서 처리한다: 차단한 사용자의 채팅 메시지를 화면에서
+  /// 즉시 숨긴다. Apple 심사 지침 1.2(사용자 생성 콘텐츠)의 "악성 사용자 차단"
+  /// 요건을 충족한다.
+  Future<void> blockUser(String uid, String blockedUid) {
+    return _users.doc(uid).set(
+      {'blockedUids': FieldValue.arrayUnion([blockedUid])},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 차단 해제.
+  Future<void> unblockUser(String uid, String blockedUid) {
+    return _users.doc(uid).set(
+      {'blockedUids': FieldValue.arrayRemove([blockedUid])},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 내가 차단한 사용자 uid 집합을 실시간 구독한다.
+  Stream<Set<String>> watchBlockedUids(String uid) {
+    return _users.doc(uid).snapshots().map((doc) {
+      final list = (doc.data()?['blockedUids'] as List?)?.cast<String>();
+      return (list ?? const <String>[]).toSet();
+    });
+  }
+
+  /// 채팅 이용약관(커뮤니티 가이드라인) 동의를 기록한다.
+  ///
+  /// Apple 심사 지침 1.2: 사용자 생성 콘텐츠가 있는 앱은 부적절한 콘텐츠에
+  /// 무관용 원칙을 담은 약관(EULA) 동의를 받아야 한다. 최초 채팅 사용 전 1회 동의.
+  Future<void> agreeChatTerms(String uid) {
+    return _users.doc(uid).set(
+      {'chatTermsAgreedAt': FieldValue.serverTimestamp()},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 채팅 이용약관 동의 여부를 실시간 구독한다.
+  Stream<bool> watchChatTermsAgreed(String uid) {
+    return _users
+        .doc(uid)
+        .snapshots()
+        .map((doc) => doc.data()?['chatTermsAgreedAt'] != null);
+  }
+
   /// 회원 탈퇴 시 사용자 문서(users/{uid})를 삭제한다.
   ///
   /// 계정 삭제(Auth) 전에, 인증된 상태에서 호출해야 한다(보안 규칙상 본인만 삭제

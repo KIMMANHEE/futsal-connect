@@ -96,6 +96,14 @@ service cloud.firestore {
              == uid();
     }
 
+    // 부적절 콘텐츠 신고: 로그인 사용자가 본인 명의로 신고 문서를 생성만 가능.
+    // 조회/수정/삭제는 불가(운영자가 Firebase 콘솔에서 검토·조치한다).
+    // Apple 심사 지침 1.2(사용자 생성 콘텐츠) 대응.
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+                    && request.resource.data.reporterUid == uid();
+    }
+
     // 그 외 모든 문서는 기본 차단.
   }
 }
