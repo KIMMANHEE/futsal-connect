@@ -45,4 +45,25 @@ class ChatRepository {
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
+
+  /// 부적절한 메시지를 신고한다. 최상위 `reports` 컬렉션에 접수되어 운영자가
+  /// 검토·조치한다(24시간 내). Apple 심사 지침 1.2(사용자 생성 콘텐츠)의
+  /// "불쾌한 콘텐츠 신고" 요건을 충족한다.
+  Future<void> reportMessage({
+    required String clubId,
+    required ClubMessage message,
+    required String reporterUid,
+  }) {
+    return _db.collection('reports').add({
+      'type': 'chat_message',
+      'clubId': clubId,
+      'messageId': message.id,
+      'reportedUid': message.senderUid,
+      'reportedName': message.senderName,
+      'text': message.text,
+      'reporterUid': reporterUid,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
 }
