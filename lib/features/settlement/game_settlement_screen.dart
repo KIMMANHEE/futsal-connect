@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/util/payment_launcher.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/club_repository.dart';
 import '../../data/game_day_repository.dart';
 import '../../models/fee.dart';
 import '../../models/game_day.dart';
@@ -99,8 +100,8 @@ class GameSettlementScreen extends ConsumerWidget {
                 fee: fee,
                 canManage: canSettle,
                 onEdit: () => _showFeeDialog(
-                    context, repo, club.id, gd, colors.length, rows,
-                    club.memberUids.toSet()),
+                    context, ref, repo, club.id, gd, colors.length, rows,
+                    club.memberUids.toSet(), club.lastSettlementAccount),
                 onCopy: () => PaymentLauncher.copyAccount(context,
                     bank: fee.account.bank,
                     number: fee.account.number,
@@ -140,21 +141,28 @@ class GameSettlementScreen extends ConsumerWidget {
 
   Future<void> _showFeeDialog(
       BuildContext context,
+      WidgetRef ref,
       GameDayRepository repo,
       String clubId,
       GameDay gd,
       int teamCount,
       List<_Row> rows,
-      Set<String> memberUids) async {
+      Set<String> memberUids,
+      Account? fallbackAccount) async {
     final fee = gd.fee ?? FeeSettings.empty;
     final amountCtrls = {
       for (var r = 1; r <= teamCount; r++)
         r: TextEditingController(
             text: fee.amountForRank(r) > 0 ? '${fee.amountForRank(r)}' : '')
     };
-    final bank = TextEditingController(text: fee.account.bank);
-    final number = TextEditingController(text: fee.account.number);
-    final holder = TextEditingController(text: fee.account.holder);
+    // 이 세션 계좌가 있으면 그대로, 없으면 지난 정산에서 쓴 계좌를 기본값으로.
+    // (금액은 항상 새로 입력 — 위 amountCtrls는 이 세션 값만 채운다)
+    final acc = fee.account.isNotEmpty
+        ? fee.account
+        : (fallbackAccount ?? const Account());
+    final bank = TextEditingController(text: acc.bank);
+    final number = TextEditingController(text: acc.number);
+    final holder = TextEditingController(text: acc.holder);
 
     final ok = await showDialog<bool>(
       context: context,
@@ -216,6 +224,12 @@ class GameSettlementScreen extends ConsumerWidget {
       if (amount > 0) dues[r.ref] = amount;
     }
     await repo.publishSettlement(clubId, gd.id, newFee, dues);
+    // 다음 정산에서 계좌를 자동 채우도록 동호회에 마지막 계좌를 저장(금액 제외).
+    if (newFee.account.isNotEmpty) {
+      await ref
+          .read(clubRepositoryProvider)
+          .setLastSettlementAccount(clubId, newFee.account);
+    }
   }
 }
 

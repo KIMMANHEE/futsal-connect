@@ -155,7 +155,12 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
 
           // 경기 종료·정산 시작은 주장 또는 회장만.
           final captainUids = gd.draft?.colors.values.toSet() ?? <String>{};
-          final canEnd = isOwner || (uid != null && captainUids.contains(uid));
+          final isCaptain = uid != null && captainUids.contains(uid);
+          final canEnd = isOwner || isCaptain;
+          // 경기 운영(새 경기 시작·스코어 변경·경기 종료·일시정지) 권한:
+          // 회장 · 세션 권한자 · 주장.
+          final canControl =
+              isOwner || club.canManageSessions(uid) || isCaptain;
 
           final repo = ref.read(gameMatchRepositoryProvider);
 
@@ -191,10 +196,21 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                       _LiveMatchCard(
                         match: liveMatch,
                         captainName: captainName,
-                        isOwner: isOwner,
+                        canControl: canControl,
                         onScore: (a, b) => repo.setScore(
                             club.id, gd.id, liveMatch.id,
                             scoreA: a, scoreB: b),
+                        onPause: () {
+                          _dismissAlarm();
+                          repo.pause(club.id, gd.id, liveMatch.id,
+                              DateTime.now().millisecondsSinceEpoch);
+                        },
+                        onResume: () {
+                          final added = DateTime.now().millisecondsSinceEpoch -
+                              liveMatch.pauseStartedAtMs;
+                          repo.resume(club.id, gd.id, liveMatch.id,
+                              added < 0 ? 0 : added);
+                        },
                         onEnd: () {
                           _dismissAlarm();
                           repo.end(club.id, gd.id, liveMatch.id);
@@ -202,7 +218,7 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
                       ),
 
                     // 새 경기 시작
-                    if (isOwner && gd.status != GameDayStatus.done) ...[
+                    if (canControl && gd.status != GameDayStatus.done) ...[
                       const SizedBox(height: 12),
                       PrimaryButton(
                         label: liveMatch != null ? '경기 종료 후 시작 가능' : '새 경기 시작',
@@ -562,32 +578,39 @@ class _LiveMatchCard extends StatelessWidget {
   const _LiveMatchCard({
     required this.match,
     required this.captainName,
-    required this.isOwner,
+    required this.canControl,
     required this.onScore,
+    required this.onPause,
+    required this.onResume,
     required this.onEnd,
   });
 
   final GameMatch match;
   final String Function(String) captainName;
-  final bool isOwner;
+  final bool canControl;
   final void Function(int scoreA, int scoreB) onScore;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
   final VoidCallback onEnd;
 
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).palette;
+    final paused = match.isPaused;
     final rem = match.remainingSeconds(DateTime.now().millisecondsSinceEpoch);
     final over = rem <= 0;
     final mm = (rem.abs() ~/ 60).toString().padLeft(2, '0');
     final ss = (rem.abs() % 60).toString().padLeft(2, '0');
+    final borderColor = paused
+        ? AppColors.warning
+        : (over ? AppColors.error : AppColors.accent);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.bgSecondary,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: over ? AppColors.error : AppColors.accent, width: 2),
+        border: Border.all(color: borderColor, width: 2),
       ),
       child: Column(
         children: [
@@ -595,7 +618,16 @@ class _LiveMatchCard extends StatelessWidget {
               style: TextStyle(
                   fontSize: 40,
                   fontWeight: FontWeight.w800,
-                  color: over ? AppColors.error : AppColors.accent)),
+                  color: borderColor)),
+          if (paused)
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Text('⏸ 일시정지 중',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.warning)),
+            ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -604,7 +636,7 @@ class _LiveMatchCard extends StatelessWidget {
                   color: _token(match.teamA),
                   label: '${_ko(match.teamA)}${captainName(match.teamA)}',
                   score: match.scoreA,
-                  isOwner: isOwner,
+                  canControl: canControl,
                   onInc: () => onScore(match.scoreA + 1, match.scoreB),
                   onDec: () => onScore(match.scoreA - 1, match.scoreB),
                 ),
@@ -617,15 +649,21 @@ class _LiveMatchCard extends StatelessWidget {
                   color: _token(match.teamB),
                   label: '${_ko(match.teamB)}${captainName(match.teamB)}',
                   score: match.scoreB,
-                  isOwner: isOwner,
+                  canControl: canControl,
                   onInc: () => onScore(match.scoreA, match.scoreB + 1),
                   onDec: () => onScore(match.scoreA, match.scoreB - 1),
                 ),
               ),
             ],
           ),
-          if (isOwner) ...[
+          if (canControl) ...[
             const SizedBox(height: 12),
+            // 부상 등으로 잠시 멈출 때: 경기 종료 위에 일시정지/재개.
+            SecondaryButton(
+              label: paused ? '▶ 경기 재개' : '⏸ 일시 중지',
+              onPressed: paused ? onResume : onPause,
+            ),
+            const SizedBox(height: 8),
             PrimaryButton(label: '경기 종료', onPressed: onEnd),
           ],
         ],
@@ -639,7 +677,7 @@ class _ScoreColumn extends StatelessWidget {
     required this.color,
     required this.label,
     required this.score,
-    required this.isOwner,
+    required this.canControl,
     required this.onInc,
     required this.onDec,
   });
@@ -647,7 +685,7 @@ class _ScoreColumn extends StatelessWidget {
   final TeamColorToken color;
   final String label;
   final int score;
-  final bool isOwner;
+  final bool canControl;
   final VoidCallback onInc;
   final VoidCallback onDec;
 
@@ -663,7 +701,7 @@ class _ScoreColumn extends StatelessWidget {
         Text('$score',
             style: TextStyle(
                 fontSize: 44, fontWeight: FontWeight.w800, color: c)),
-        if (isOwner)
+        if (canControl)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

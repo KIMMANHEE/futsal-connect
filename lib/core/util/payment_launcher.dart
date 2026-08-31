@@ -77,11 +77,12 @@ class PaymentLauncher {
     return true;
   }
 
-  /// 카카오페이로 송금을 유도한다.
+  /// 카카오페이 송금을 안내한다.
   ///
-  /// 카카오페이는 계좌·금액을 미리 채우는 공개 송금 스킴이 없어, 먼저 계좌·금액을
-  /// 클립보드에 복사한 뒤 카카오페이(없으면 카카오톡) 앱을 best-effort로 연다.
-  /// 앱이 열리지 않아도 복사는 되어 있어 계좌송금에 붙여넣을 수 있다.
+  /// 카카오페이는 계좌·금액을 미리 채우는 공개 송금 스킴을 일반 앱에 제공하지
+  /// 않는다. 과거처럼 `kakaopay://` 스킴을 강제로 열면 유효한 화면으로 연결되지
+  /// 않아 "연결할 수 없는 화면입니다" 오류가 났다. 그래서 앱을 강제로 열지 않고,
+  /// 계좌·금액을 클립보드에 복사한 뒤 카카오페이 계좌송금에 붙여넣도록 안내만 한다.
   static Future<void> sendViaKakaoPay(
     BuildContext context, {
     required String bank,
@@ -94,19 +95,7 @@ class PaymentLauncher {
         number: number,
         amount: amount,
         holder: holder,
-        message: '계좌·금액을 복사했어요. 카카오페이 계좌송금에 붙여넣으세요.');
-    // 공식 스펙이 아니므로 후보 스킴을 순서대로 시도한다.
-    for (final scheme in const ['kakaopay://', 'kakaotalk://']) {
-      final uri = Uri.parse(scheme);
-      try {
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-          return;
-        }
-      } catch (_) {
-        // 다음 후보 시도.
-      }
-    }
+        message: '계좌·금액을 복사했어요. 카카오페이 → 송금 → 계좌송금에 붙여넣으세요.');
   }
 
   /// 토스 송금 화면을 연다. 실패하면 [copyAccount]로 폴백.
