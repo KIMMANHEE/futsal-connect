@@ -1,7 +1,7 @@
 name: futsal_connect
 description: 풋살 동호회 관리 애플리케이션 (Futsal Connect)
 publish_to: "none"
-version: 1.0.1+3
+version: 1.0.1+4
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
