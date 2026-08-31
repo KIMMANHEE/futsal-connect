@@ -63,7 +63,8 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
         ref.watch(clubMembersProvider).valueOrNull ?? const <UserProfile>[];
     final membersById = {for (final m in members) m.uid: m};
     final uid = ref.watch(authStateProvider).valueOrNull?.uid;
-    final isOwner = club != null && uid != null && uid == club.ownerUid;
+    // 드래프트 셋업/시작/초기화·팀 확정 권한: 회장 또는 세션 권한자.
+    final canManage = club != null && club.canManageSessions(uid);
 
     return Scaffold(
       appBar: const GradientAppBar(title: '팀 편성 드래프트'),
@@ -88,7 +89,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
           if (draft == null || draft.phase == DraftPhase.setup) {
             return _SetupView(
               gd: gd,
-              isOwner: isOwner,
+              canManage: canManage,
               memberName: memberName,
               photoOf: photoOf,
               selectedCaptains: _selectedCaptains,
@@ -110,7 +111,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
             gd: gd,
             draft: draft,
             uid: uid,
-            isOwner: isOwner,
+            canManage: canManage,
             refName: refName,
             photoOf: photoOf,
             sort: _sort,
@@ -227,7 +228,7 @@ class _DraftScreenState extends ConsumerState<DraftScreen> {
 class _SetupView extends StatelessWidget {
   const _SetupView({
     required this.gd,
-    required this.isOwner,
+    required this.canManage,
     required this.memberName,
     required this.photoOf,
     required this.selectedCaptains,
@@ -239,7 +240,7 @@ class _SetupView extends StatelessWidget {
   });
 
   final GameDay gd;
-  final bool isOwner;
+  final bool canManage;
   final String Function(String) memberName;
   final String? Function(String) photoOf;
   final List<String> selectedCaptains;
@@ -264,11 +265,11 @@ class _SetupView extends StatelessWidget {
         ),
       );
     }
-    if (!isOwner) {
+    if (!canManage) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('회장님이 주장을 지명하고 드래프트를 시작하면\n여기서 실시간으로 함께 볼 수 있어요.',
+          child: Text('운영자가 주장을 지명하고 드래프트를 시작하면\n여기서 실시간으로 함께 볼 수 있어요.',
               textAlign: TextAlign.center,
               style: TextStyle(color: palette.textSecondary)),
         ),
@@ -378,7 +379,7 @@ class _DraftView extends StatelessWidget {
     required this.gd,
     required this.draft,
     required this.uid,
-    required this.isOwner,
+    required this.canManage,
     required this.refName,
     required this.photoOf,
     required this.sort,
@@ -395,7 +396,7 @@ class _DraftView extends StatelessWidget {
   final GameDay gd;
   final Draft draft;
   final String? uid;
-  final bool isOwner;
+  final bool canManage;
   final String Function(String) refName;
   final String? Function(String) photoOf;
   final _Sort sort;
@@ -411,11 +412,11 @@ class _DraftView extends StatelessWidget {
   bool get _iAmCurrentCaptain => uid != null && draft.currentCaptain == uid;
   bool get _amCaptain => uid != null && draft.colors.values.contains(uid);
 
-  /// 지명(픽) 권한: 현재 순번 주장 또는 회장.
-  bool get _canPick => _iAmCurrentCaptain || isOwner;
+  /// 지명(픽) 권한: 오직 "현재 순번 주장 본인"만. 회장 대리 지명은 없다.
+  bool get _canPick => _iAmCurrentCaptain;
 
-  /// 가위바위보 권한: 아무 주장 또는 회장.
-  bool get _canDrawRps => _amCaptain || isOwner;
+  /// 가위바위보 권한: 아무 주장 또는 운영자(세션 권한자).
+  bool get _canDrawRps => _amCaptain || canManage;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +441,8 @@ class _DraftView extends StatelessWidget {
         const SizedBox(height: 8),
 
         if (draft.phase == DraftPhase.done)
-          _DoneSection(isOwner: isOwner, onFinish: onFinish, onReset: onReset)
+          _DoneSection(
+              canManage: canManage, onFinish: onFinish, onReset: onReset)
         else if (draft.phase == DraftPhase.rps)
           _RpsSection(
             round: draft.round,
@@ -455,7 +457,6 @@ class _DraftView extends StatelessWidget {
             photoOf: photoOf,
             canAct: _canPick,
             iAmCurrent: _iAmCurrentCaptain,
-            isOwner: isOwner,
             sort: sort,
             myRatings: myRatings,
             avgTiers: avgTiers,
@@ -464,7 +465,7 @@ class _DraftView extends StatelessWidget {
             onSkip: onSkip,
           ),
 
-        if (isOwner && draft.phase != DraftPhase.done) ...[
+        if (canManage && draft.phase != DraftPhase.done) ...[
           const SizedBox(height: 16),
           SecondaryButton(label: '드래프트 초기화', onPressed: onReset),
         ],
@@ -617,7 +618,6 @@ class _PickingSection extends StatelessWidget {
     required this.photoOf,
     required this.canAct,
     required this.iAmCurrent,
-    required this.isOwner,
     required this.sort,
     required this.myRatings,
     required this.avgTiers,
@@ -632,7 +632,6 @@ class _PickingSection extends StatelessWidget {
   final String? Function(String) photoOf;
   final bool canAct;
   final bool iAmCurrent;
-  final bool isOwner;
   final _Sort sort;
   final Map<String, int> myRatings;
   final Map<String, double> avgTiers;
@@ -711,7 +710,26 @@ class _PickingSection extends StatelessWidget {
               subtitle: _tierSubtitle(ref),
               trailing: canAct
                   ? FilledButton(
-                      onPressed: () => onPick(ref),
+                      onPressed: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (dctx) => AlertDialog(
+                            title: const Text('팀원 지명'),
+                            content: Text('${refName(ref)} 인원을 뽑는 게 맞나요?'),
+                            actions: [
+                              TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dctx).pop(false),
+                                  child: const Text('아니요')),
+                              FilledButton(
+                                  onPressed: () =>
+                                      Navigator.of(dctx).pop(true),
+                                  child: const Text('네')),
+                            ],
+                          ),
+                        );
+                        if (ok == true) onPick(ref);
+                      },
                       child: const Text('지명'),
                     )
                   : null,
@@ -775,12 +793,12 @@ class _PickingSection extends StatelessWidget {
 
 class _DoneSection extends StatelessWidget {
   const _DoneSection({
-    required this.isOwner,
+    required this.canManage,
     required this.onFinish,
     required this.onReset,
   });
 
-  final bool isOwner;
+  final bool canManage;
   final VoidCallback onFinish;
   final VoidCallback onReset;
 
@@ -793,12 +811,12 @@ class _DoneSection extends StatelessWidget {
         Text('모든 인원 배정이 끝났어요.',
             style: TextStyle(fontSize: 13, color: palette.textSecondary)),
         const SizedBox(height: 12),
-        if (isOwner) ...[
+        if (canManage) ...[
           PrimaryButton(label: '팀 확정 · 경기 시작', onPressed: onFinish),
           const SizedBox(height: 8),
           SecondaryButton(label: '드래프트 다시', onPressed: onReset),
         ] else
-          Text('회장님이 팀을 확정하면 경기로 넘어가요.',
+          Text('운영자가 팀을 확정하면 경기로 넘어가요.',
               style: TextStyle(fontSize: 12, color: palette.textSecondary)),
       ],
     );

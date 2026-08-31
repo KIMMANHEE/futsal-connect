@@ -14,6 +14,8 @@ class GameMatch {
     required this.scoreB,
     required this.playing,
     required this.startedAtMs,
+    this.pausedTotalMs = 0,
+    this.pauseStartedAtMs = 0,
     this.endedAt,
   });
 
@@ -31,11 +33,25 @@ class GameMatch {
 
   /// 시작 시각(밀리초 epoch) — 카운트다운 계산 기준.
   final int startedAtMs;
+
+  /// 지금까지 일시정지로 누적된 시간(밀리초). 재개할 때마다 더해진다.
+  final int pausedTotalMs;
+
+  /// 현재 일시정지 중이면 그 시작 시각(밀리초 epoch), 진행 중이면 0.
+  final int pauseStartedAtMs;
+
   final DateTime? endedAt;
 
+  /// 현재 일시정지 상태인지.
+  bool get isPaused => pauseStartedAtMs > 0;
+
   /// 남은 시간(초). 종료됐거나 시간이 지나면 0 이하.
+  ///
+  /// 일시정지 중에는 정지 시작 시각으로 고정되고, 지금까지 누적된 정지 시간
+  /// ([pausedTotalMs])은 경과에서 제외해 "정지한 만큼" 시간이 흐르지 않게 한다.
   int remainingSeconds(int nowMs) {
-    final elapsed = ((nowMs - startedAtMs) / 1000).floor();
+    final ref = isPaused ? pauseStartedAtMs : nowMs;
+    final elapsed = ((ref - startedAtMs - pausedTotalMs) / 1000).floor();
     return durationMin * 60 - elapsed;
   }
 
@@ -47,6 +63,8 @@ class GameMatch {
         'scoreB': scoreB,
         'playing': playing,
         'startedAtMs': startedAtMs,
+        'pausedTotalMs': pausedTotalMs,
+        'pauseStartedAtMs': pauseStartedAtMs,
         if (endedAt != null) 'endedAt': Timestamp.fromDate(endedAt!),
       };
 
@@ -60,6 +78,8 @@ class GameMatch {
       scoreB: (m['scoreB'] as num?)?.toInt() ?? 0,
       playing: (m['playing'] as bool?) ?? false,
       startedAtMs: (m['startedAtMs'] as num?)?.toInt() ?? 0,
+      pausedTotalMs: (m['pausedTotalMs'] as num?)?.toInt() ?? 0,
+      pauseStartedAtMs: (m['pauseStartedAtMs'] as num?)?.toInt() ?? 0,
       endedAt: (m['endedAt'] as Timestamp?)?.toDate(),
     );
   }

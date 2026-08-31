@@ -29,8 +29,6 @@ class GameDayDetailScreen extends ConsumerWidget {
         const <UserProfile>[];
     final membersById = {for (final m in members) m.uid: m};
     final uid = ref.watch(authStateProvider).valueOrNull?.uid;
-    final isOwner =
-        club != null && uid != null && uid == club.ownerUid;
 
     return Scaffold(
       appBar: const GradientAppBar(title: '경기 세션'),
@@ -55,6 +53,8 @@ class GameDayDetailScreen extends ConsumerWidget {
           final canVote = gd.status == GameDayStatus.voting;
           final sug = gd.suggestion;
           final teamCount = gd.teamCount ?? sug.teamCount;
+          // 세션 운영(투표 마감/재열기·팀 수 확정) 권한: 회장 또는 세션 권한자.
+          final canManage = club.canManageSessions(uid);
 
           String nameOf(String u) =>
               membersById[u]?.name.isNotEmpty == true
@@ -147,7 +147,7 @@ class GameDayDetailScreen extends ConsumerWidget {
                     Text(sug.note,
                         style: TextStyle(
                             fontSize: 13, color: palette.textSecondary)),
-                    if (isOwner) ...[
+                    if (canManage) ...[
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -200,8 +200,8 @@ class GameDayDetailScreen extends ConsumerWidget {
                     .toList(),
               ),
 
-              // 회장 제어 & 다음 단계
-              if (isOwner) ...[
+              // 세션 운영 제어 & 다음 단계
+              if (canManage) ...[
                 const SectionTitle('진행'),
                 if (gd.status == GameDayStatus.voting)
                   PrimaryButton(

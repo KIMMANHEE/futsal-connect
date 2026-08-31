@@ -65,6 +65,26 @@ class GameMatchRepository {
     );
   }
 
+  /// 경기를 일시정지한다(정지 시작 시각 기록). [nowMs]는 현재 시각(밀리초).
+  Future<void> pause(String clubId, String gdId, String id, int nowMs) {
+    return _col(clubId, gdId).doc(id).set(
+      {'pauseStartedAtMs': nowMs},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// 경기를 재개한다. 정지했던 시간([addedPausedMs])을 누적에 더하고 정지 상태를
+  /// 해제한다. [addedPausedMs] = 현재시각 - 정지시작시각(화면에서 계산).
+  Future<void> resume(String clubId, String gdId, String id, int addedPausedMs) {
+    return _col(clubId, gdId).doc(id).set(
+      {
+        'pausedTotalMs': FieldValue.increment(addedPausedMs),
+        'pauseStartedAtMs': 0,
+      },
+      SetOptions(merge: true),
+    );
+  }
+
   Future<void> delete(String clubId, String gdId, String id) {
     return _col(clubId, gdId).doc(id).delete();
   }

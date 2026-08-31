@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/club.dart';
+import '../models/fee.dart';
 import 'user_repository.dart' show firestoreProvider;
 
 /// 동호회 관련 오류(사용자에게 보여줄 메시지 포함).
@@ -105,6 +106,14 @@ class ClubRepository {
     return _clubs.doc(clubId).update({
       'memberUids': FieldValue.arrayRemove([uid]),
     });
+  }
+
+  /// 마지막 정산에 쓴 받는 계좌를 저장한다(다음 정산 계좌 입력 기본값 재사용).
+  Future<void> setLastSettlementAccount(String clubId, Account account) {
+    return _clubs.doc(clubId).set(
+      {'lastSettlementAccount': account.toMap()},
+      SetOptions(merge: true),
+    );
   }
 
   /// 정산 담당자 지정(해제하려면 [uid]에 null 전달).
