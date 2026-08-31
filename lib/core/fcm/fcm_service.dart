@@ -39,7 +39,24 @@ class FcmService {
     try {
       await _messaging.requestPermission();
       await _initForegroundNotifications();
-      final token = await _messaging.getToken();
+
+      // iOS는 FCM 토큰이 APNs 토큰 발급 후에야 나온다. 앱 최초 실행 시
+      // APNs 등록이 끝나기 전에 getToken()을 부르면 null이 나와 토큰이
+      // 저장되지 않는다. APNs 토큰을 잠깐(최대 ~5초) 기다렸다가 요청한다.
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        for (var i = 0; i < 10; i++) {
+          final apns = await _messaging.getAPNSToken();
+          if (apns != null) break;
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+      }
+
+      var token = await _messaging.getToken();
+      // 첫 시도가 null이면(아직 준비 중) 짧게 대기 후 한 번 더 시도.
+      if (token == null) {
+        await Future.delayed(const Duration(seconds: 2));
+        token = await _messaging.getToken();
+      }
       if (token != null) {
         await _ref.read(userRepositoryProvider).addFcmToken(uid, token);
       }
