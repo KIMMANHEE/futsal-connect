@@ -1,7 +1,7 @@
 name: futsal_connect
 description: 풋살 동호회 관리 애플리케이션 (Futsal Connect)
 publish_to: "none"
-version: 1.0.1+4
+version: 1.0.2+5
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -27,6 +27,7 @@ dependencies:
   qr_flutter: ^4.1.0
   mobile_scanner: ^6.0.0
   url_launcher: ^6.3.0
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +37,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # 경기 타이머 호루라기 알람 음원.
+  assets:
+    - assets/sounds/
 
 # 앱 아이콘 생성 설정.
 # 아이콘을 바꾸려면 assets/icon/app_icon.png(정사각형)을 교체한 뒤
