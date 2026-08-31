@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,10 +39,19 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
   String? _alarm; // 'warn' | 'end' | null
   String? _warnMatchId; // 1분 전 알람을 이미 울린 경기
   String? _endMatchId; // 종료 알람을 이미 울린 경기
+  final AudioPlayer _player = AudioPlayer();
 
   @override
   void initState() {
     super.initState();
+    // 무음(벨소리 Off) 모드에서도 호루라기 소리가 나도록 재생 카테고리를
+    // playback으로 설정한다(iOS). best-effort — 실패해도 진동은 동작.
+    try {
+      AudioPlayer.global.setAudioContext(AudioContext(
+        iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+        android: AudioContextAndroid(),
+      ));
+    } catch (_) {}
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
   }
 
@@ -49,6 +59,7 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
   void dispose() {
     _ticker?.cancel();
     _alarmTimer?.cancel();
+    _player.dispose();
     super.dispose();
   }
 
@@ -78,14 +89,24 @@ class _MatchBoardScreenState extends ConsumerState<MatchBoardScreen> {
   void _fireAlarm(String kind) {
     _alarmTimer?.cancel();
     setState(() => _alarm = kind);
-    void buzz() {
-      HapticFeedback.heavyImpact();
-      SystemSound.play(SystemSoundType.alert);
-    }
-
+    // 호루라기 소리 1회 재생: 1분 전과 종료가 서로 다른 음원.
+    _playWhistle(kind == 'end'
+        ? 'sounds/whistle_end.mp3'
+        : 'sounds/whistle_warn.mp3');
+    // 진동은 알람을 끌 때까지 반복해 주의를 끈다.
+    void buzz() => HapticFeedback.heavyImpact();
     buzz();
     _alarmTimer =
         Timer.periodic(const Duration(milliseconds: 800), (_) => buzz());
+  }
+
+  Future<void> _playWhistle(String asset) async {
+    try {
+      await _player.stop();
+      await _player.play(AssetSource(asset));
+    } catch (_) {
+      // 재생 실패 시 진동만으로 대체(음원 누락·권한 등).
+    }
   }
 
   void _dismissAlarm() {
