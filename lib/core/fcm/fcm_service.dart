@@ -73,6 +73,59 @@ class FcmService {
     }
   }
 
+  /// 알림 진단: 권한/APNs 토큰/FCM 토큰 상태를 수집한다(문제 파악용).
+  /// FCM 토큰을 얻으면 현재 사용자 문서에 저장도 시도한다.
+  Future<Map<String, String>> diagnostics({String? uid}) async {
+    final out = <String, String>{};
+    try {
+      await _messaging.requestPermission();
+      final settings = await _messaging.getNotificationSettings();
+      out['알림 권한'] = settings.authorizationStatus.name;
+    } catch (e) {
+      out['알림 권한'] = '오류: $e';
+    }
+    // iOS: APNs 토큰 (없으면 애플 푸시 등록 실패)
+    try {
+      String? apns;
+      for (var i = 0; i < 6; i++) {
+        apns = await _messaging.getAPNSToken();
+        if (apns != null) break;
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+      out['APNs 토큰'] = apns == null ? '없음(null) ❌' : '있음 ✅';
+    } catch (e) {
+      out['APNs 토큰'] = '오류: $e';
+    }
+    // FCM 토큰
+    try {
+      final token = await _messaging.getToken();
+      if (token == null) {
+        out['FCM 토큰'] = '없음(null) ❌';
+      } else {
+        final head = token.length >= 12 ? token.substring(0, 12) : token;
+        out['FCM 토큰'] = '있음 ✅ ($head…)';
+        if (uid != null) {
+          await _ref.read(userRepositoryProvider).addFcmToken(uid, token);
+          out['저장'] = '이 기기 토큰 등록 완료';
+        }
+      }
+    } catch (e) {
+      out['FCM 토큰'] = '오류: $e';
+    }
+    return out;
+  }
+
+  /// 로그아웃 시 이 기기의 FCM 토큰을 사용자 문서에서 제거한다.
+  /// (다른 계정 로그인 후 옛 토큰으로 알림이 잘못 가는 것을 방지)
+  Future<void> clearForUser(String uid) async {
+    try {
+      final token = await _messaging.getToken();
+      if (token != null) {
+        await _ref.read(userRepositoryProvider).removeFcmToken(uid, token);
+      }
+    } catch (_) {}
+  }
+
   /// 알림 탭 → 해당 화면으로 이동하도록 핸들러를 바인딩한다(한 번만).
   Future<void> _bindTapHandlers() async {
     if (_tapBound) return;
