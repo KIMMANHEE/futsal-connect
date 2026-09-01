@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/fcm/fcm_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/widgets.dart';
@@ -131,6 +132,12 @@ class ProfileScreen extends ConsumerWidget {
             onTap: () => _openUrl(
                 context, 'mailto:pado9317@gmail.com?subject=Futsal%20Connect%20문의'),
           ),
+          _LinkTile(
+            icon: Icons.notifications_active_outlined,
+            label: '알림 진단',
+            onTap: () =>
+                _showNotificationDiagnostics(context, ref, user?.uid),
+          ),
           const SizedBox(height: 16),
           SecondaryButton(
             label: loading ? '로그아웃 중...' : '로그아웃',
@@ -231,6 +238,52 @@ Future<void> _openUrl(BuildContext context, String url) async {
   } catch (_) {
     messenger.showSnackBar(const SnackBar(content: Text('링크를 열 수 없습니다.')));
   }
+}
+
+/// 알림 진단: 권한/APNs/FCM 토큰 상태를 조회해 다이얼로그로 보여준다.
+/// (iOS에서 알림이 안 올 때 어디서 막히는지 기기에서 직접 확인하기 위함)
+Future<void> _showNotificationDiagnostics(
+    BuildContext context, WidgetRef ref, String? uid) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+      const SnackBar(content: Text('알림 진단 중… (몇 초 소요)')));
+  Map<String, String> info;
+  try {
+    info = await ref.read(fcmServiceProvider).diagnostics(uid: uid);
+  } catch (e) {
+    info = {'오류': '$e'};
+  }
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('알림 진단'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final e in info.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('• ${e.key}: ${e.value}'),
+              ),
+            const SizedBox(height: 8),
+            const Text(
+              'APNs 토큰이 "없음"이면 애플 푸시 등록 자체가 실패한 것입니다.\n'
+              'FCM 토큰이 "있음"이면 이 기기 토큰이 등록됩니다.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('닫기')),
+      ],
+    ),
+  );
 }
 
 /// 아이콘 + 라벨 + 화살표의 링크 행(정보/지원 항목).

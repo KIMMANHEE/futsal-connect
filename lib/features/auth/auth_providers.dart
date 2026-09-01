@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../core/fcm/fcm_service.dart';
 import '../../data/user_repository.dart';
 import '../../models/models.dart';
 import '../../models/user_profile.dart';
@@ -143,6 +144,13 @@ class AuthController extends AsyncNotifier<void> {
   Future<void> signOut() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      // 이 기기의 FCM 토큰을 사용자 문서에서 제거한다. 그래야 로그아웃 후
+      // 다른 계정으로 로그인해도 옛 계정에 이 기기 토큰이 남아 알림이 잘못
+      // 가는 일이 없다.
+      final uid = _auth.currentUser?.uid;
+      if (uid != null) {
+        await ref.read(fcmServiceProvider).clearForUser(uid);
+      }
       try {
         await _googleSignIn.signOut();
       } catch (_) {
